@@ -1,336 +1,351 @@
-const $ = id => document.getElementById(id);
-let data = [], timer, audio, selected, frame, textTimer;
-const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-const hideBoot = () => { $('boot').hidden = true; };
-$('bootSkip').onclick = hideBoot;
-const dialog = $('detail');
-
-const activeSounds = new Set();
-const RADAR_MS = 3000;
-const SCAN_MS = 1600;
-
-function stopSounds() {
-  for (const oscillator of activeSounds) {
-    try { oscillator.stop(); } catch {}
-  }
-  activeSounds.clear();
+'use strict';
+const initial = [2.70, 3.69, 4.13, 4.21, 4.25, 4.40, 4.97, 5.87, 5.91, 5.94, 6.13, 6.54, 6.75, 6.92, 6.97, 7.20, 9.34, 9.76, 10.49, 10.65, 11.35, 11.99, 12.35, 12.41, 12.76, 12.80, 13.13, 14.87, 16.02, 16.16, 21.52, 23.16, 27.93, 41.32, 5.08];
+const reportedNoNamePower = 379.81;
+const defaults = {morale:'none', moralePct:10, cap:5, last:4, decoy:30, boost:1.6, order:'left', summon:'next'};
+const itemNames = {none:'なし',summon:'神兵降臨',decoy:'陽動作戦',boost:'破竹の勢い',last:'背水の陣'};
+const orderNames = {keep:'現在の順',asc:'昇順',desc:'降順',random:'ランダム',mix:'強弱混合'};
+const EPS = 1e-9;
+const makeUnit = (power,id, item='none', extra=5) => ({power,id,item,extra});
+const sum = units => units.reduce((s,u)=>s+u.power,0);
+function rng(seed) {
+  return () => {
+    seed = (seed + 0x6D2B79F5) | 0;
+    let n = Math.imul(seed ^ seed>>>15, seed | 1);
+    n ^= n + Math.imul(n ^ n>>>7, n | 61);
+    return ((n ^ n>>>14)>>>0) / 4294967296;
+  };
 }
-
-function tone(from, to = from, duration = .12, delay = 0, volume = .035, type = 'sine') {
-  if (!$('sound').checked) return;
-  try {
-    audio ??= new (window.AudioContext || window.webkitAudioContext)();
-    if (audio.state === 'suspended') audio.resume().catch(() => {});
-    const o = audio.createOscillator();
-    const g = audio.createGain();
-    const start = audio.currentTime + delay;
-    const end = start + duration;
-    o.type = type;
-    o.frequency.setValueAtTime(from, start);
-    o.frequency.exponentialRampToValueAtTime(to, end);
-    g.gain.setValueAtTime(.0001, start);
-    g.gain.exponentialRampToValueAtTime(volume, start + Math.min(.025, duration / 3));
-    g.gain.exponentialRampToValueAtTime(.0001, end);
-    o.connect(g);
-    g.connect(audio.destination);
-    activeSounds.add(o);
-    o.onended = () => { activeSounds.delete(o); o.disconnect(); g.disconnect(); };
-    o.start(start);
-    o.stop(end + .01);
-  } catch {}
-}
-
-function beep() { tone(880, 1100, .12); }
-
-function radarSound(delay = 0) {
-  tone(220, 1450, RADAR_MS / 1000, delay, .065, 'triangle');
-  for (let i = 0; i < 6; i++) {
-    tone(620 + i * 120, 680 + i * 120, .055, delay + i * .48, .045);
-  }
-}
-
-function radarCompleteSound(delay = 0) {
-  tone(1047, 1047, .12, delay, .055);
-  tone(1568, 1568, .22, delay + .10, .045);
-}
-
-function analysisCompleteSound() {
-  tone(660, 1320, .22, 0, .025, 'triangle');
-  tone(1047, 1047, .32, .20, .025);
-  tone(1568, 1568, .38, .20, .018);
-}
-
-$('sound').addEventListener('change', () => {
-  if (!$('sound').checked) stopSounds();
-});
-
-function finish(instant = false) {
-  clearTimeout(timer);
-  if (instant) stopSounds();
-  $('phase').textContent = instant ? 'ANALYSIS COMPLETE' : 'ANALYZING…';
-  $('result').hidden = false;
-  $('skip').disabled = instant;
-  clearTimeout(textTimer);
-  drawRadar(selected, instant, () => {
-    $('phase').textContent = 'READING ANALYSIS…';
-    if (instant || reduced.matches) revealText(true);
-    else textTimer = setTimeout(() => revealText(false), 300);
-  });
-}
-
-function open(p) {
-  stopSounds();
-  clearTimeout(textTimer);
-  selected = p;
-  cancelAnimationFrame(frame);
-  clearTimeout(timer);
-  for (const k of ['name', 'type', 'tags']) $(k).textContent = p[k];
-  $('type').textContent = p.type + (p.status ? ` / ${p.status}メンバー` : '');
-  $('desc').textContent = p.description;
-  $('details').replaceChildren();
-  for (const [label, value] of Object.entries(p.details || {})) {
-    const h = document.createElement('h3');
-    const text = document.createElement('p');
-    h.textContent = label;
-    text.textContent = value;
-    $('details').append(h, text);
-  }
-  dialog.classList.remove('complete');
-  $('phase').textContent = 'SCANNING…';
-  $('result').hidden = true;
-  $('analysisText').hidden = true;
-  $('save').hidden = true;
-  dialog.scrollTop = 0;
-  $('skip').disabled = false;
-  $('scan').style.animation = 'none';
-  void $('scan').offsetWidth;
-  $('scan').style.animation = '';
-  dialog.showModal();
-  // Schedule the full sound sequence during the original tap.
-  tone(880, 1100, .12);
-  tone(880, 1100, .12, .35);
-  tone(880, 1100, .12, .70);
-  if (!reduced.matches && p.scores?.some(v => Number.isInteger(v) && v >= 1 && v <= 5)) {
-    radarSound(SCAN_MS / 1000);
-    radarCompleteSound((SCAN_MS + RADAR_MS) / 1000);
-  }
-  timer = setTimeout(() => finish(false), SCAN_MS);
-}
-
-function render() {
-  const q = $('q').value.toLowerCase();
-  $('grid').replaceChildren();
-  const matches = data.filter(p => [p.name, p.type, p.tags, p.description, p.status || '現役'].join(' ').toLowerCase().includes(q));
-  for (const status of ['現役', '引退', '移籍']) {
-    const members = matches.filter(p => (p.status || '現役') === status);
-    if (!members.length) continue;
-    const heading = document.createElement('h3');
-    heading.style.gridColumn = '1 / -1';
-    heading.textContent = `${status}メンバー / ${members.length}名`;
-    $('grid').append(heading);
-    for (const p of members) {
-      const b = document.createElement('button');
-      b.className = 'card';
-      const n = document.createElement('strong'), s = document.createElement('span');
-      n.textContent = p.name;
-      s.textContent = p.type;
-      b.append(n, s);
-      b.onclick = () => open(p);
-      $('grid').append(b);
+function arrange(units, order, random) {
+  const out = units.slice();
+  if (order === 'random') {
+    for (let i=out.length-1;i>0;i--) {
+      const j=Math.floor(random()*(i+1));
+      [out[i],out[j]]=[out[j],out[i]];
     }
   }
+  if (order==='asc' || order==='desc' || order==='mix') out.sort((a,b)=>(a.power-b.power)*(order==='desc'?-1:1));
+  if (order==='mix') return out.map((_,i)=>i%2 ? out[out.length-1-(i>>1)] : out[i>>1]);
+  return out;
 }
-
-$('q').oninput = render;
-$('skip').onclick = () => finish(true);
-$('close').onclick = () => dialog.close();
-dialog.addEventListener('close', () => {
-  stopSounds();
-  clearTimeout(timer);
-  cancelAnimationFrame(frame);
-  clearTimeout(textTimer);
-});
-
-fetch('data.json?v=20261129-6')
-  .then(r => {
-    if (!r.ok) throw Error();
-    return r.json();
-  })
-  .then(d => {
-    data = d;
-    $('status').textContent = `DATABASE ONLINE / ${d.length}名`;
-    render();
-    $('bootText').textContent = `${d.length}名のデータを読み込みました`;
-    $('bootBar').style.width = '100%';
-    setTimeout(hideBoot, reduced.matches ? 0 : 900);
-  })
-  .catch(() => {
-    hideBoot();
-    $('status').textContent = '読み込み失敗：Webサーバー上で開いてください。';
+function applyPolicy(units, policy, extra) {
+  const weakest = new Set(arrange(units,'asc').slice(0,policy==='decoy7'?7:8));
+  const strongest = new Set(arrange(units,'desc').slice(0,Math.max(1,Math.ceil(units.length/5))));
+  return units.map((u,i)=>{
+    let item=policy;
+    if (policy.startsWith('decoy')) item=weakest.has(u)?'decoy':'summon';
+    if (policy==='boost') item=i%5===0?'none':'boost';
+    if (policy==='mix') item=strongest.has(u)?'last':i%3===0?'decoy':'boost';
+    if (policy==='spread') item=strongest.has(u)?'boost':i%3===0?'decoy':'summon';
+    return {...u,item,extra};
   });
-
-function drawRadar(person, instant = false, done = () => {}) {
-  cancelAnimationFrame(frame);
-  const axes = ['交流', '情報共有', '提案', 'ユーモア', '気遣い', '実務報告'];
-  const values = axes.map((_, i) => {
-    const v = person?.scores?.[i];
-    return Number.isInteger(v) && v >= 1 && v <= 5 ? v : null;
+}
+function generate(cfg, random) {
+  const cents=Math.round(cfg.total*100);
+  const weights=Array.from({length:cfg.count},()=>Math.exp(cfg.spread*(random()+random()+random()-1.5)*3));
+  const total=weights.reduce((a,b)=>a+b,0);
+  let left=cents-cfg.count;
+  const allocations=weights.map((w,i)=>{
+    const raw=w/total*(cents-cfg.count);
+    const whole=Math.floor(raw);
+    left-=whole;
+    return {i,whole,frac:raw-whole};
   });
-  const point = (i, r) => [
-    170 + Math.sin(i * Math.PI / 3) * r,
-    125 - Math.cos(i * Math.PI / 3) * r
+  allocations.slice().sort((a,b)=>b.frac-a.frac).slice(0,left).forEach(x=>x.whole++);
+  const units=allocations.map(x=>makeUnit((x.whole+1)/100,x.i+1));
+  const policy=cfg.policy==='sample'?['none','summon','boost','mix','decoy8'][Math.floor(random()*5)]:cfg.policy;
+  return applyPolicy(arrange(units,cfg.order,random),policy,cfg.extra);
+}
+function fighter(unit, factor) {
+  const base=unit.power*factor;
+  return {id:unit.id,item:unit.item,extra:unit.extra,hp:base,base,streak:0,entered:false};
+}
+function createBattle(a,b,rules) {
+  const sides=[a,b].map((units,i)=>{
+    const factor=rules.morale===(i===0?'left':'right') ? 1+rules.moralePct/100 : 1;
+    return {queue:units.map(u=>fighter(u,factor)), index:0, factor};
+  });
+  return {sides,rules,round:0};
+}
+const current = side => side.queue[side.index];
+const remaining = side => side.queue.length-side.index;
+function outcome(battle) {
+  const [a,b]=battle.sides.map(remaining);
+  return a&&b ? null : a ? 1 : b ? -1 : 0;
+}
+function step(battle, describe=false) {
+  if(outcome(battle)!==null) return null;
+  const {sides,rules}=battle;
+  const players=sides.map(current);
+  const events=describe?[]:null;
+  const label=i=>i===0?'NoName':'電猫';
+  const first=rules.order==='right'||(rules.order==='high'&&players[1].hp>players[0].hp)?1:0;
+  for(const i of [first,1-first]){
+    const p=players[i], enemy=players[1-i], side=sides[i];
+    if(p.entered) continue;
+    p.entered=true;
+    if(p.item==='none') continue;
+    if(events) events.push(label(i)+' #'+p.id+' '+itemNames[p.item]);
+    if(p.item==='last') p.hp*=rules.last;
+    if(p.item==='boost') p.hp*=rules.boost;
+    if(p.item==='decoy') enemy.hp*=1-rules.decoy/100;
+    if(p.item==='summon'){
+      const added=fighter(makeUnit(p.extra,p.id+'援'),side.factor);
+      if(rules.summon==='next') side.queue.splice(side.index+1,0,added);
+      else side.queue.push(added);
+    }
+  }
+  const before=describe?players.map(p=>p.hp):null;
+  const diff=players[0].hp-players[1].hp;
+  players.forEach((p,i)=>{
+    p.hp=Math.max(0,i===0?diff:-diff);
+    if(p.hp>EPS) p.streak++;
+    if(p.hp<=EPS || p.item==='last' || p.streak>=rules.cap){
+      sides[i].index++;
+      if(events&&p.hp>EPS) events.push(label(i)+' #'+p.id+' '+(p.item==='last'?'背水':'連勝上限')+'で退場');
+    }
+  });
+  battle.round++;
+  return describe?{before,players,events}:null;
+}
+function finish(a,b,rules) {
+  const battle=createBattle(a,b,rules);
+  while(outcome(battle)===null) step(battle);
+  return battle;
+}
+function run(a,b,rules) {
+  return outcome(finish(a,b,rules));
+}
+function plans(units,extra) {
+  return [
+    {name:'現在のNoName編成',units},
+    {name:'全員神兵降臨',units:applyPolicy(units,'summon',extra)},
+    {name:'陽動7人混合',units:applyPolicy(units,'decoy7',extra)},
+    {name:'陽動8人混合',units:applyPolicy(units,'decoy8',extra)},
+    {name:'破竹中心',units:applyPolicy(units,'boost',extra)},
+    {name:'背水混合',units:applyPolicy(units,'mix',extra)},
+    {name:'主力分散型',units:applyPolicy(arrange(units,'mix'),'spread',extra)}
   ];
-  const polygon = radii => radii.map((r, i) => point(i, r).join(',')).join(' ');
-  let grid = '';
-  for (let r = 1; r <= 5; r++) {
-    grid += `<polygon points="${polygon(Array(6).fill(r * 18))}" fill="none" stroke="#36536b"/>`;
-  }
-  axes.forEach((label, i) => {
-    const [x, y] = point(i, 90);
-    const [lx, ly] = point(i, 110);
-    grid += `<line x1="170" y1="125" x2="${x}" y2="${y}" stroke="#36536b"/>`;
-    grid += `<text x="${lx}" y="${ly + 4}" text-anchor="middle" fill="#d4e4f2" font-size="12">${label}</text>`;
-  });
-  const complete = values.every(v => v !== null);
-  $('scores').replaceChildren();
-  const cells = axes.map(label => {
-    const row = document.createElement('div');
-    row.className = 'score';
-    const name = document.createElement('span');
-    name.textContent = label;
-    const value = document.createElement('strong');
-    row.append(name, value);
-    $('scores').append(row);
-    return value;
-  });
-  $('scoreNote').textContent = complete
-    ? '発言内容に基づく暫定的な参考値。能力や性格の優劣ではありません。'
-    : '発言内容に基づく暫定的な参考値。材料不足は未判定（図形上は0点）。';
-  function paint(t) {
-    let shape = `<polygon points="${polygon(values.map(v => (v ?? 0) * 18 * t))}" fill="#54d6c5" fill-opacity=".23" stroke="#79dcd3" stroke-width="2"/>`;
-    values.forEach((v, i) => {
-      cells[i].textContent = v === null ? '0/5（未判定）' : `${Math.round(v * t)}/5`;
-      {
-        const [x, y] = point(i, (v ?? 0) * 18 * t);
-        shape += `<circle cx="${x}" cy="${y}" r="3" fill="#aaffee"/>`;
-      }
-    });
-    $('radar').innerHTML = grid + shape;
-  }
-  if (instant || values.every(v => v === null) || matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    paint(1);
-    done();
-    return;
-  }
-  const start = performance.now();
-  function step(now) {
-    const t = Math.min(1, (now - start) / RADAR_MS);
-    paint(t * t * (3 - 2 * t));
-    if (t < 1) frame = requestAnimationFrame(step);
-    else if (dialog.open) done();
-  }
-  paint(0);
-  frame = requestAnimationFrame(step);
+}
+function mutate(units,extra,random) {
+  const out=units.slice(), i=Math.floor(random()*out.length), j=Math.floor(random()*out.length);
+  if(!out.length) return out;
+  const mode=random(), items=Object.keys(itemNames);
+  if(mode<.4) [out[i],out[j]]=[out[j],out[i]];
+  else if(mode<.65) {
+    const a=out[i],b=out[j];
+    out[i]={...a,item:b.item,extra:b.extra};
+    out[j]={...b,item:a.item,extra:a.extra};
+  } else out[i]={...out[i],item:items[Math.floor(random()*items.length)],extra:out[i].item==='summon'?out[i].extra:extra};
+  return out;
 }
 
-function revealText(instant) {
-  clearTimeout(textTimer);
-  const nodes = [...$('analysisText').querySelectorAll('h3, p')];
-  const full = ['会話の特徴', selected.tags, '人物像', selected.description,
-    ...Object.entries(selected.details || {}).flat()];
-  nodes.forEach((node, i) => {
-    node.classList.remove('typing');
-    node.textContent = instant ? full[i] : '';
-    node.hidden = !instant;
-  });
-  $('analysisText').hidden = false;
-  function complete() {
-    dialog.classList.add('complete');
-    $('phase').textContent = 'ANALYSIS COMPLETE';
-    $('skip').disabled = true;
-    $('save').hidden = false;
-    if (!instant) analysisCompleteSound();
-  }
-  if (instant) { complete(); return; }
-  let i = 0, j = 0;
-  function step() {
-    if (!dialog.open) return;
-    if (i >= nodes.length) { complete(); return; }
-    const node = nodes[i];
-    const chars = Array.from(String(full[i] ?? ''));
-    node.hidden = false;
-    node.classList.add('typing');
-    j++;
-    node.textContent = chars.slice(0, j).join('');
-    if (j % 4 === 1) tone(1050, 850, .025, 0, .018, 'triangle');
-    if (j >= chars.length) {
-      node.classList.remove('typing');
-      i++; j = 0;
-      textTimer = setTimeout(step, 300);
-    } else textTimer = setTimeout(step, 30);
-  }
-  step();
+const $=id=>document.getElementById(id);
+const fmt=n=>n.toLocaleString('ja-JP',{maximumFractionDigits:2});
+const opts=(items,selected)=>Object.entries(items).map(([v,t])=>`<option value="${v}" ${String(v)===String(selected)?'selected':''}>${t}</option>`).join('');
+const select=(id,items,v)=>`<select id="${id}">${opts(items,v)}</select>`;
+const input=(id,v,min=.01,max=999999)=>`<input id="${id}" type="number" step="any" min="${min}" max="${max}" value="${v}" required>`;
+const label=(text,field)=>`<label>${text}${field}</label>`;
+const value=id=>$(id).value;
+function num(id,integer=false){
+  const field=$(id), n=field.valueAsNumber;
+  if(!field.validity.valid||!Number.isFinite(n)||(integer&&!Number.isInteger(n))) throw Error((field.labels[0]?.textContent||field.getAttribute('aria-label')||id)+'の入力値を確認してください。');
+  return n;
 }
-
-$('save').onclick = async () => {
-  const p = selected;
-  if (!p) return;
-  const canvas = document.createElement('canvas');
-  canvas.width = 900;
-  const lines = [p.tags, p.description, ...Object.entries(p.details || {}).map(([k,v]) => k + '：' + v), '発言内容に基づく暫定的な参考値。性格診断ではありません。'];
-  const measure = canvas.getContext('2d');
-  measure.font = '28px sans-serif';
-  const wrapped = lines.map(line => {
-    const out = [];
-    let part = '';
-    for (const ch of line) {
-      if (measure.measureText(part + ch).width > 790) { out.push(part); part = ''; }
-      part += ch;
+const enemyOrders={asc:'昇順',desc:'降順',random:'ランダム',mix:'強弱混合'};
+$('enemyFields').innerHTML=[
+  label('仮想総実力（億）',input('total',420)),label('仮想人数',input('count',34,1,100)),
+  label('ばらつき',select('spread',{0:'均等','0.55':'中',1:'大'},.55)),
+  label('出陣順',select('enemyOrder',enemyOrders,'random')),
+  label('アイテム',select('policy',{none:'なし',summon:'全員神兵',boost:'破竹中心',mix:'背水混合',decoy8:'陽動8人混合',sample:'試行ごとに変更'},'none')),
+  label('追加名士（億）',input('enemyExtra',5))
+].join('');
+$('analysisFields').innerHTML=[
+  label('電猫の評価条件',select('mode',{virtual:'仮想編成を毎回生成',fixed:'画面の編成を固定'},'virtual')),
+  label('候補案の追加名士（億）',input('extra',5)),
+  label('乱数シード',input('seed',20261203,-2147483648,4294967295))
+].join('');
+const ruleFields=[
+ ['morale','軍心優勢',{none:'なし',left:'NoName',right:'電猫'}],['moralePct','軍心加算（％）',0,100],
+ ['cap','連勝上限',1,200],['last','背水倍率',.01,100],['decoy','陽動減少（％）',0,100],['boost','破竹倍率',.01,100],
+ ['order','同時発動の先行',{left:'NoName',right:'電猫',high:'HPが高い側（同値はNoName）'}],
+ ['summon','追加名士の順',{next:'使用者の直後',end:'最後尾'}]
+];
+const rules=()=>Object.fromEntries(ruleFields.map(([id,,spec])=>[id,typeof spec==='object'?value(id):num(id,id==='cap')]));
+$('rules').innerHTML=ruleFields.map(([id,name,spec,max])=>label(name,typeof spec==='object'?select(id,spec,defaults[id]):input(id,defaults[id],spec,max))).join('');
+function config(){
+  const total=num('total'),count=num('count',true);
+  if(Math.round(total*100)<count||Math.abs(total*100-Math.round(total*100))>1e-7) throw Error('仮想総実力は小数2桁まで、1人あたり0.01億以上必要です。');
+  return {total,count,spread:+value('spread'),order:value('enemyOrder'),policy:value('policy'),extra:num('enemyExtra')};
+}
+const seed=()=>num('seed',true);
+const names=['NoName','電猫'];
+let teams=[initial.map((v,i)=>makeUnit(v,i+1)),generate(config(),rng(seed()))];
+let battle,timer,job;
+function stop(){
+  clearInterval(timer);timer=null;$('auto').textContent='自動対戦';
+}
+function reset(){
+  stop();battle=null;$('log').replaceChildren();
+  $('next').disabled=$('auto').disabled=false;
+  $('battleStatus').textContent='対戦待機中';
+  $('arena').innerHTML=teams.map((t,i)=>`<div><b>${names[i]}</b><br>残存 ${t.length}人</div>`).join('');
+}
+function totalText(i){
+  const t=teams[i], s=sum(t);
+  return `${t.length}人 ／ ${fmt(s)}億`+(i?'':` ／ ゲーム表示 ${fmt(reportedNoNamePower)}億 ／ 入力との差 ${fmt(s-reportedNoNamePower)}億`);
+}
+function roster(i){
+  const section=$('team'+i), t=teams[i];
+  section.innerHTML=`<p id="sum${i}">${totalText(i)}</p><button data-action="add">名士を追加</button> ${select('sort'+i,orderNames,'keep')}
+  <div class="scroll roster"><table><thead><tr><th>順 / ID</th><th>実力（億）</th><th>アイテム</th><th>追加（億）</th><th>移動・削除</th></tr></thead><tbody>
+  ${t.map((u,j)=>`<tr data-row="${j}"><td>${j+1} / #${u.id}</td><td>${input('p'+i+'-'+j,u.power)}</td><td>${select('item'+i+'-'+j,itemNames,u.item)}</td><td>${u.item==='summon'?input('e'+i+'-'+j,u.extra):'—'}</td><td><button data-action="up" ${j?'':'disabled'}>↑</button> <button data-action="down" ${j<t.length-1?'':'disabled'}>↓</button> <button data-action="remove" aria-label="削除">×</button></td></tr>`).join('')}
+  </tbody></table></div>`;
+}
+function validRosters(){
+  for(const el of document.querySelectorAll('#team0 input,#team1 input')) num(el.id);
+}
+for(const i of [0,1]){
+  const section=$('team'+i);
+  section.oninput=e=>{
+    if(e.target.tagName!=='INPUT') return;
+    reset();
+    if(e.target.validity.valid){
+      const j=+e.target.closest('tr').dataset.row;
+      teams[i][j][e.target.id[0]==='p'?'power':'extra']=e.target.valueAsNumber;
+      $('sum'+i).textContent=totalText(i);
     }
-    out.push(part);
-    return out;
-  });
-  canvas.height = Math.max(1300, 990 + wrapped.reduce((n, a) => n + a.length * 40 + 15, 0));
-  const c = canvas.getContext('2d');
-  c.fillStyle = '#101e30';
-  c.fillRect(0, 0, 900, canvas.height);
-  c.strokeStyle = '#79dcd3';
-  c.strokeRect(20, 20, 860, canvas.height - 40);
-  c.fillStyle = '#79dcd3';
-  c.font = '26px sans-serif';
-  c.fillText('NONAME / PERSONALITY SCANNER', 50, 80);
-  c.fillStyle = '#ffffff';
-  c.font = 'bold 54px sans-serif';
-  c.fillText(p.name, 50, 155);
-  c.font = '32px sans-serif';
-  c.fillText(p.type, 50, 205);
-  if (!$('skip').disabled) finish(true);
-  drawRadar(p, true);
-  const svg = $('radar').cloneNode(true);
-  svg.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
-  svg.setAttribute('width', '680');
-  svg.setAttribute('height', '500');
-  const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(svg)], {type:'image/svg+xml'}));
-  try {
-    const img = new Image();
-    img.src = url;
-    await img.decode();
-    c.drawImage(img, 110, 220, 680, 500);
-  } finally { URL.revokeObjectURL(url); }
-  const axes = ['交流','情報共有','提案','ユーモア','気遣い','実務報告'];
-  c.font = '28px sans-serif';
-  axes.forEach((a,i) => c.fillText(a + '  ' + (p.scores[i] == null ? '0/5（未判定）' : p.scores[i] + '/5'), 55 + (i%2)*430, 755 + Math.floor(i/2)*42));
-  let y = 925;
-  for (const group of wrapped) {
-    for (const line of group) { c.fillText(line, 55, y); y += 40; }
-    y += 15;
-  }
-  canvas.toBlob(blob => {
-    if (!blob) return;
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = p.name + '.png';
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-  });
+  };
+  section.onchange=e=>{
+    if(e.target.tagName!=='SELECT') return;
+    try{
+      validRosters();
+      if(e.target.id==='sort'+i) teams[i]=arrange(teams[i],e.target.value,rng(seed()));
+      else teams[i][+e.target.closest('tr').dataset.row].item=e.target.value;
+      roster(i);reset();
+    }catch(error){$('battleStatus').textContent=error.message;}
+  };
+  section.onclick=e=>{
+    const action=e.target.dataset.action,t=teams[i];
+    if(!action) return;
+    const j=Number(e.target.closest('tr')?.dataset.row);
+    if(action==='add')t.push(makeUnit(5,Math.max(0,...t.map(u=>u.id))+1));
+    else if(action==='remove')t.splice(j,1);
+    else{
+      const to=j+(action==='up'?-1:1);
+      [t[j],t[to]]=[t[to],t[j]];
+    }
+    roster(i);reset();
+  };
+}
+$('generate').onclick=()=>{
+  try{teams[1]=generate(config(),rng(seed()));roster(1);reset();$('generationStatus').textContent='電猫の対戦編成に反映しました。';updateCondition();}
+  catch(error){$('generationStatus').textContent=error.message;}
 };
+$('rules').oninput=reset;
+function advance(){
+  try{
+    if(!battle){validRosters();battle=createBattle(...teams,rules());}
+    const event=step(battle,true), result=outcome(battle);
+    if(event){
+      const li=document.createElement('li');
+      li.textContent=`#${event.players[0].id} ${fmt(event.before[0])} × #${event.players[1].id} ${fmt(event.before[1])} → 残HP ${event.players.map(p=>fmt(p.hp)).join(' / ')}億`+(event.events.length?' ／ '+event.events.join('・'):'');
+      $('log').append(li);li.parentNode.scrollTop=li.parentNode.scrollHeight;
+    }
+    $('arena').innerHTML=battle.sides.map((side,i)=>{
+      const p=current(side);
+      return `<div class="hit"><b>${names[i]}</b><br>残存 ${remaining(side)}人${p?`<br>#${p.id} ／ ${p.streak}連勝<br>HP ${fmt(p.hp)}億<progress max="${Math.max(p.base,p.hp)}" value="${p.hp}"></progress>`:''}</div>`;
+    }).join('');
+    $('battleStatus').textContent=`第${battle.round}戦`+(result===null?'':result===0?' ／ 引き分け':' ／ '+names[result===1?0:1]+' 勝利');
+    if(result!==null){stop();$('next').disabled=$('auto').disabled=true;}
+  }catch(error){stop();$('battleStatus').textContent=error.message;}
+}
+$('next').onclick=advance;
+$('auto').onclick=()=>{if(timer){stop();return;}timer=setInterval(advance,520);$('auto').textContent='一時停止';advance();};
+$('reset').onclick=reset;
+function updateCondition(){
+  const fixed=value('mode')==='fixed';
+  $('compare').textContent=fixed?'固定編成で各案を対戦':'各案を1万回試す';
+  const policy=$('policy').selectedOptions[0].textContent;
+  $('condition').textContent=fixed?`電猫の編集済み編成を使用 ／ ${totalText(1)}`:
+    `仮想電猫 ${value('total')||'—'}億・${value('count')||'—'}人 ／ アイテム ${policy}`;
+  if(!job&&$('results').childElementCount) $('status').textContent='下の結果は前回の条件です。変更後の条件で比較を実行してください。';
+}
+$('scenarioSettings').oninput=updateCondition;
+const pause=()=>new Promise(resolve=>setTimeout(resolve,0));
+async function analyze(optimize){
+  if(job)return;
+  job={cancel:false};
+  $('compare').disabled=$('optimize').disabled=true;$('cancel').disabled=false;
+  $('results').replaceChildren();
+  const progress=$('trialProgress');
+  progress.hidden=false;progress.max=10000;progress.value=0;
+  try{
+    validRosters();
+    const r=rules(), fixed=value('mode')==='fixed', cfg=fixed?null:config(), key=seed(), extra=num('extra');
+    const opponent=teams[1].map(u=>({...u})), candidates=plans(teams[0].map(u=>({...u})),extra);
+    if(!teams[0].length||fixed&&!opponent.length)throw Error('編成に名士を1人以上追加してください。');
+    const generateEnemy=random=>fixed?opponent:generate(cfg,random);
+    if(optimize){
+      progress.max=107;
+      const trainingRandom=rng(key^0x4b1720cd), mutationRandom=rng(key^0x1cbe7125);
+      const training=Array.from({length:fixed?1:240},()=>generateEnemy(trainingRandom));
+      let best=candidates[0].units,bestScore=-Infinity;
+      for(let i=0;i<107&&!job.cancel;i++){
+        const units=i<candidates.length?candidates[i].units:mutate(best,extra,mutationRandom);
+        const score=training.reduce((acc,b)=>{
+          const fight=createBattle(units,b,r);
+          while(outcome(fight)===null)step(fight);
+          const result=outcome(fight), margin=remaining(fight.sides[0])-remaining(fight.sides[1]);
+          return acc+(result===1?training.length+1:result===0?1:0)+Math.tanh(margin/20)/(4*training.length);
+        },0);
+        if(score>=bestScore){best=units;bestScore=score;}
+        if(i%3===0){progress.value=i+1;$('status').textContent=`編成探索 ${i+1} / 107`;await pause();}
+      }
+      candidates.push({name:'探索した編成',units:best});
+    }
+    const random=rng(key^0xa817c623), trials=fixed?1:10000;
+    progress.max=trials;progress.value=0;
+    const counts=candidates.map(()=>[0,0,0]);
+    for(let i=0;i<trials&&!job.cancel;i++){
+      const b=generateEnemy(random);
+      candidates.forEach((p,j)=>counts[j][run(p.units,b,r)+1]++);
+      if(i%80===0){progress.value=i+1;$('status').textContent=`対戦 ${fmt(i+1)} / ${fmt(trials)}`;await pause();}
+    }
+    if(job.cancel){$('status').textContent='中止しました。';return;}
+    const pct=n=>(100*n/trials).toFixed(2)+'%';
+    const ranked=candidates.map((p,i)=>({p,i,c:counts[i]})).sort((a,b)=>b.c[2]-a.c[2]||b.c[1]-a.c[1]);
+    progress.value=trials;
+    $('results').innerHTML=ranked.map(({p,i,c})=>`<article class="result">
+      <header><strong>${p.name}</strong><span class="rate">${pct(c[2])}</span></header>
+      <progress aria-label="${p.name}の推定勝率" max="${trials}" value="${c[2]}"></progress>
+      <footer><small>${fmt(c[2])}勝・${fmt(c[1])}分・${fmt(c[0])}敗</small><button data-plan="${i}" aria-label="${p.name}をNoNameに適用">適用</button></footer>
+    </article>`).join('');
+    $('results').onclick=e=>{
+      if(e.target.dataset.plan===undefined||job)return;
+      teams[0]=candidates[+e.target.dataset.plan].units.map(u=>({...u}));
+      roster(0);reset();$('lineup0').open=true;$('status').textContent=candidates[+e.target.dataset.plan].name+'をNoNameの表に適用しました。';
+    };
+    $('status').textContent=fixed?'固定編成で各案を1回判定しました。':`各案10,000試行完了 ／ 仮想電猫 ${fmt(cfg.total)}億・${cfg.count}人`;
+  }catch(error){$('status').textContent=error.message;}
+  finally{if(progress.value<progress.max)progress.hidden=true;job=null;$('compare').disabled=$('optimize').disabled=false;$('cancel').disabled=true;}
+}
+$('compare').onclick=()=>analyze(false);
+$('optimize').onclick=()=>analyze(true);
+$('cancel').onclick=()=>{if(job)job.cancel=true;};
+$('heatFields').innerHTML=label('アイテム',select('heatItem',Object.fromEntries(Object.entries(itemNames).filter(([key])=>key!=='none')),'decoy'));
+function heat(){
+  try{
+    const r=rules(),extra=num('extra'),item=value('heatItem'),axis=[2,5,10,15,20,30,40,60];
+    function margin(a,b,key){
+      const fight=createBattle([makeUnit(a,1,key,extra)],[makeUnit(b,1)],r);
+      step(fight);
+      const sides=fight.sides.map(s=>s.queue.slice(s.index).reduce((total,p)=>total+p.hp,0));
+      return sides[0]-sides[1];
+    }
+    const values=axis.map(a=>axis.map(b=>margin(a,b,item)-margin(a,b,'none')));
+    const max=Math.max(.01,...values.flat().map(Math.abs));
+    $('heat').innerHTML=`<table><thead><tr><th>NoName ↓ / 電猫 →</th>${axis.map(n=>`<th>${n}億</th>`).join('')}</tr></thead><tbody>${values.map((row,i)=>`<tr><th>${axis[i]}億</th>${row.map(n=>`<td style="background:rgba(${n>=0?'38,173,134':'219,91,67'},${.08+.4*Math.abs(n)/max})">${n>EPS?'+':''}${fmt(Math.abs(n)<EPS?0:n)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+  }catch(error){$('heat').textContent=error.message;}
+}
+$('heatButton').onclick=$('heatItem').onchange=heat;
+roster(0);roster(1);reset();heat();updateCondition();

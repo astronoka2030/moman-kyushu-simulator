@@ -1,55 +1,24 @@
-<!doctype html>
-<html lang="ja">
-  <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width,initial-scale=1">
-    <title>NoName Personality Scanner</title>
-    <link rel="stylesheet" href="style.css?v=20261129-3">
-    <script defer src="app.js?v=20261129-6"></script>
-  </head>
-  <body>
-    <div id="boot" role="status">
-      <small>NONAME SYSTEM / INITIALIZING</small>
-      <h2>PERSONALITY SCANNER</h2>
-      <p id="bootText">データベース接続中…</p>
-      <div class="bootTrack"><div id="bootBar"></div></div>
-      <button id="bootSkip">起動演出をスキップ</button>
-    </div>
-    <header>
-      <small>NONAME / PERSONALITY SCANNER</small>
-      <h1>人物分析端末</h1>
-      <p id="status" role="status">データ読み込み中…</p>
-      <label><input id="sound" type="checkbox"> 効果音</label>
-    </header>
-    <main>
-      <input id="q" type="search" placeholder="名前・特徴で検索" aria-label="名前・特徴で検索">
-      <div id="grid"></div>
-      <footer>LINE上の会話から見た印象です。数値は発言内容に基づく暫定的な参考値です。性格診断ではありません。共有前に本人の了承を得てください。</footer>
-    </main>
-    <dialog id="detail">
-      <div class="toolbar">
-        <button id="skip">演出スキップ</button>
-        <button id="close">閉じる</button>
-      </div>
-      <small id="phase"></small>
-      <h2 id="name"></h2>
-      <p id="type"></p>
-      <div id="scan"></div>
-      <section id="result">
-        <h3>会話傾向チャート</h3>
-        <svg id="radar" viewBox="0 0 340 250" role="img" aria-label="会話傾向チャート"></svg>
-        <div id="scores"></div>
-        <p id="scoreNote"></p>
-        <div id="analysisText" hidden>
-        <h3>会話の特徴</h3>
-        <p id="tags"></p>
-        <h3>人物像</h3>
-        <p id="desc"></p>
-        <div id="details"></div>
-        </div>
-        <button id="save" hidden>分析カードを画像保存</button>
-
-      </section>
-    </dialog>
-  </body>
-</html>
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>九州制覇 編成シミュレーター</title>
+<link rel="stylesheet" href="./style.css">
+<h1>九州制覇 編成シミュレーター</h1>
+<p>NoName（1.86兆・在籍36人） × 電猫（2.09兆・在籍34人）</p>
+<small>脱落戦第1ラウンド。NoNameの軍心表示は170.39万。軍心優勢はルール設定から指定できます。</small>
+<nav aria-label="画面内メニュー"><a href="#analysis">勝率比較</a><a href="#battlePane">対戦</a><a href="#lineups">編成編集</a><a href="#heatPane">効果表</a></nav>
+<section id="analysis"><h2>編成案の勝率比較</h2>
+<p class="condition" id="condition"></p>
+<div class="actions"><button id="compare">各案を1万回試す</button><button id="optimize">有利な編成を探索</button><button id="cancel" disabled>中止</button></div>
+<p id="status" role="status">比較すると、勝数と推定勝率がここに表示されます。</p>
+<progress id="trialProgress" aria-label="試行の進み具合" max="10000" value="0" hidden></progress>
+<div id="results"></div>
+<details id="scenarioSettings"><summary>電猫の仮想戦力・試行条件を変更</summary>
+<p><small>420億・34人と追加名士5億は仮の数値です。電猫の残存戦力は不明です。</small></p>
+<div id="enemyFields"></div><div id="analysisFields"></div><button id="generate">仮想電猫を対戦画面にも反映</button>
+<p id="generationStatus" role="status"></p>
+<p><small>同じ仮想電猫1万編成を全候補で共有します。固定編成の場合は各案1回の対戦です。探索では240編成で候補を選び、別の1万編成で評価します。</small></p></details></section>
+<section id="battlePane"><h2>対戦</h2><div id="arena" class="arena"></div><p id="battleStatus" role="status"></p><div class="actions"><button id="next">1戦進める</button><button id="auto">自動対戦</button><button id="reset">リセット</button></div><ol id="log"></ol></section>
+<section id="lineups"><h2>編成編集</h2>
+<details id="lineup0"><summary>NoNameの出陣編成</summary><p><small>スクショの35人を出陣順どおりに反映。アイテムは種類を確認できていないため初期設定では未装備です。</small></p><div id="team0"></div></details>
+<details id="lineup1"><summary>電猫の出陣編成</summary><div id="team1"></div></details>
+<details><summary>ルール設定</summary><p>現在HP同士を相殺し、勝者は残存HPを持ち越します。アイテムは名士の初戦に発動します。</p><div id="rules"></div><small>同時に残存0人の場合は引き分け。軍心は追加名士にも適用。アイテム効果の設定は暫定です。</small></details></section>
+<section id="heatPane"><h2>戦力別アイテム効果</h2><p><small>初戦後の残存実力差がアイテムなしから何億変わるか。プラスはNoNameに有利です。</small></p><div id="heatFields"></div><button id="heatButton">更新</button><div id="heat" class="scroll"></div></section>
+<script src="./app.js" defer></script></html>
