@@ -1,7 +1,8 @@
 'use strict';
 const initial = [2.70, 3.69, 4.13, 4.21, 4.25, 4.40, 4.97, 5.87, 5.91, 5.94, 6.13, 6.54, 6.75, 6.92, 6.97, 7.20, 9.34, 9.76, 10.49, 10.65, 11.35, 11.99, 12.35, 12.41, 12.76, 12.80, 13.13, 14.87, 16.02, 16.16, 21.52, 23.16, 27.93, 41.32, 5.08];
 const reportedNoNamePower = 379.81;
-const defaults = {morale:'none', moralePct:10, cap:5, last:4, decoy:30, boost:1.6, summon:'next'};
+const defaults = {morale:'none', moralePct:10, cap:5, summon:'next'};
+const itemEffects = {last:4, decoy:30, boost:1.6};
 const itemNames = {none:'なし',summon:'神兵降臨',decoy:'陽動作戦',boost:'破竹の勢い',last:'背水の陣'};
 const orderNames = {keep:'現在の順',asc:'昇順',desc:'降順',random:'ランダム',mix:'強弱混合'};
 const EPS = 1e-9;
@@ -85,9 +86,9 @@ function step(battle, describe=false) {
     p.entered=true;
     if(p.item==='none') continue;
     if(events) events.push(label(i)+' #'+p.id+' '+itemNames[p.item]);
-    if(p.item==='last') hpFactors[i]*=rules.last;
-    if(p.item==='boost') hpFactors[i]*=rules.boost;
-    if(p.item==='decoy') hpFactors[1-i]*=1-rules.decoy/100;
+    if(p.item==='last') hpFactors[i]*=itemEffects.last;
+    if(p.item==='boost') hpFactors[i]*=itemEffects.boost;
+    if(p.item==='decoy') hpFactors[1-i]*=1-itemEffects.decoy/100;
     if(p.item==='summon'){
       const added=fighter(makeUnit(p.extra,p.id+'援'),side.factor);
       if(rules.summon==='next') side.queue.splice(side.index+1,0,added);
@@ -161,9 +162,6 @@ const helpText={
   morale:['軍心優勢','軍心で有利な側を選びます。どちらが有利か分からなければ「なし」で試せます。'],
   moralePct:['軍心加算','軍心で有利な側の実力を何％増やすかです。10なら、実力10億の名士が11億になります。'],
   cap:['連勝上限','名士が何連勝したら交代するかです。設定した回数に達すると、HPが残っていても退場します。'],
-  last:['背水倍率','背水の陣を使った名士のHPにかける倍率です。この名士は勝ってもその戦闘で退場します。'],
-  decoy:['陽動減少','陽動作戦で、相手のその時点のHPを何％減らすかです。'],
-  boost:['破竹倍率','破竹の勢いが発動したとき、名士のHPにかける倍率です。'],
   summon:['追加名士の出陣順','神兵降臨で増えた名士を、使った名士の直後か最後尾に置く設定です。'],
   battle:['対戦','「1戦進める」は名士同士の対戦を1回だけ進めます。「自動対戦」は決着まで進めます。リセットで対戦とログを初期化できます。'],
   lineups:['編成編集','「NoNameの出陣編成」を開くと、実力とアイテムを変更できます。↑↓で順番を変更。変更した編成を次回も使いたいなら「この端末に編成を保存」を押します。'],
@@ -208,7 +206,7 @@ $('analysisFields').innerHTML=[
 ].join('');
 const ruleFields=[
  ['morale','軍心優勢',{none:'なし',left:'NoName',right:'対戦相手'}],['moralePct','軍心加算（％）',0,100],
- ['cap','連勝上限',1,200],['last','背水倍率',.01,100],['decoy','陽動減少（％）',0,100],['boost','破竹倍率',.01,100],
+ ['cap','連勝上限',1,200],
  ['summon','追加名士の順',{next:'使用者の直後',end:'最後尾'}]
 ];
 const rules=()=>Object.fromEntries(ruleFields.map(([id,,spec])=>[id,typeof spec==='object'?value(id):num(id,id==='cap')]));

@@ -103,20 +103,44 @@ function badgePreview(ctx,x,y){
   return crop.toDataURL();
 }
 
+function alignBoardRow(ctx, center, columns, height){
+  let best={center,score:-Infinity};
+  for(let offset=-40;offset<=40;offset+=2){
+    const candidate=center+offset;
+    if(candidate<45||candidate+14>height)continue;
+    let score=-Math.abs(offset)*.035;
+    for(let col=0;col<columns;col++){
+      const pixels=ctx.getImageData(75+165*col,candidate-11,74,25).data;
+      if(readValue(pixels,digitTemplates))score+=4;
+    }
+    if(score>best.score)best={center:candidate,score};
+  }
+  return best.center;
+}
+
 function scanBoard(canvas, firstY, count) {
   const ctx=canvas.getContext('2d');
+  const centers=Array.from({length:Math.ceil(count/4)},(_,row)=>
+    alignBoardRow(ctx,firstY+199*row,Math.min(4,count-row*4),canvas.height));
   return Array.from({length:count},(_,i)=>{
-    const x=75+165*(i%4), y=firstY+199*Math.floor(i/4)-11;
+    const col=i%4;
+    const x=75+165*col, y=centers[Math.floor(i/4)]-11;
     if(y<34||y+25>canvas.height)return {value:'',clip:''};
     const crop=document.createElement('canvas');
     crop.width=74;crop.height=25;
     const pixels=ctx.getImageData(x,y,74,25);
     crop.getContext('2d').putImageData(pixels,0,0);
-    const badgeX=82+167*(i%4), badgeY=y-18;
-    const summon=isSummonBadge(ctx,153+167*(i%4),y-21);
+    const badgeX=82+167*col, badgeY=y-18;
+    const summon=isSummonBadge(ctx,153+167*col,y-21);
+    let item='';
+    if(!summon){
+      for(const offset of [0,-4,4,-8,8]){
+        item=readItemBadge(ctx,badgeX,badgeY+offset);
+        if(item)break;
+      }
+    }
     return {value:readValue(pixels.data,digitTemplates),clip:crop.toDataURL(),summon,
-      item:summon?'':readItemBadge(ctx,badgeX,badgeY),badge:badgePreview(ctx,badgeX,badgeY)};
-
+      item,badge:badgePreview(ctx,badgeX,badgeY)};
   });
 }
 
@@ -178,13 +202,14 @@ function mountImporter({getTeam,applyTeam,itemOptions,unit,save}) {
       }
       apply.disabled=false;
       const rows=document.createElement('table');
-      rows.innerHTML='<thead><tr><th>出陣順</th><th>画像</th><th>今回（億）</th><th>前回（億）</th><th>差（億）</th><th>アイテム</th><th>追加名士（億）</th></tr></thead>';
+      rows.innerHTML='<thead><tr><th>出陣順</th><th>アイテム</th><th>画像</th><th>今回（億）</th><th>前回（億）</th><th>差（億）</th><th>追加名士（億）</th></tr></thead>';
       const body=rows.createTBody();
       for(let i=0;i<count;i++){
         const previous=base[i], reads=values.get(i+1)||[];
         const candidates=[...new Set(reads.map(r=>r.value).filter(Boolean).map(Number))];
         const row=body.insertRow();
         row.insertCell().textContent=i+1;
+        const itemCell=row.insertCell();
         const photo=row.insertCell();
         for(const read of reads){
           if(!read.clip)continue;
@@ -221,7 +246,6 @@ function mountImporter({getTeam,applyTeam,itemOptions,unit,save}) {
         extra.value=extraValues.length===1?extraValues[0]:'';
         extra.placeholder='要確認';
         item.setAttribute('aria-label',i+1+'番のアイテム');
-        const itemCell=row.insertCell();
         itemCell.append(item);
         for(const read of reads){
           if(!read.badge)continue;
@@ -253,7 +277,7 @@ function mountImporter({getTeam,applyTeam,itemOptions,unit,save}) {
       if(!draft.length)return;
       applyTeam(+side.value,draft.map((r,i)=>unit(r.power.valueAsNumber,i+1,r.item.value,r.item.value==='summon'?r.extra.valueAsNumber:5)));
       save();
-      status.textContent=draft.length+'人の編成を反映しました。';
+      status.textContent=draft.length+'人の編成を反映しました（アイテム装備 '+draft.filter(r=>r.item.value!=='none').length+'人）。';
     };
   }
   side.onchange=()=>{if(pages.some(p=>p.rows.length))makeReview();};
@@ -276,18 +300,19 @@ function mountImporter({getTeam,applyTeam,itemOptions,unit,save}) {
         const canvas=document.createElement('canvas');canvas.width=709;canvas.height=Math.round(bitmap.height*709/bitmap.width);
         canvas.getContext('2d').drawImage(bitmap,0,0,canvas.width,canvas.height);
         bitmap.close();
-        const action=document.createElement('button');action.textContent='指定した高さで読み直す';
-        const y=document.createElement('input');y.type='number';y.min=1;y.value=607;
+        let readPosition;
+        const instruction=document.createElement('p');
+        instruction.textContent='画像の一番上・左の実力をタップ。位置を直すときは画像をもう一度タップ。';
         const flags=document.createElement('details');
         const summary=document.createElement('summary');summary.textContent='青い印の枠を確認・修正';
-        const checks=document.createElement('div');flags.append(summary,checks);
+        const checks=document.createElement('div');checks.className='summon-grid';flags.append(summary,checks);
         const page={first,rows:[]};pages.push(page);
         function scan(){
-          const n=count.valueAsNumber, top=y.valueAsNumber;
-          if(!Number.isInteger(n)||n<1||n>16||!Number.isInteger(top)){
-            status.textContent='人数は1～16人、高さは整数で入力してください。';return;
+          const n=count.valueAsNumber;
+          if(!Number.isInteger(n)||n<1||n>16){
+            status.textContent='枠数は1～16で入力してください。';return;
           }
-          page.rows=scanBoard(canvas,top,n);
+          page.rows=scanBoard(canvas,readPosition,n);
           checks.replaceChildren();
           page.rows.forEach((row,index)=>{
             const flag=document.createElement('input');flag.type='checkbox';flag.checked=row.summon;
@@ -299,13 +324,12 @@ function mountImporter({getTeam,applyTeam,itemOptions,unit,save}) {
         }
         canvas.onclick=event=>{
           const box=canvas.getBoundingClientRect();
-          y.value=Math.round((event.clientY-box.top)*canvas.height/box.height);
+          readPosition=Math.round((event.clientY-box.top)*canvas.height/box.height);
           scan();
         };
         first.onchange=()=>{if(page.rows.length)makeReview();};
         count.onchange=()=>{if(page.rows.length)scan();};
-        action.onclick=scan;
-        panel.append(title,label('最初の出陣番号',first),label('写っている枠数（青い印を含む）',count),canvas,flags,label('読み取りの高さ',y),action);
+        panel.append(title,label('最初の出陣番号',first),label('写っている枠数（青い印を含む）',count),instruction,canvas,flags);
         images.append(panel);
       }catch{
         if(id!==generation)return;
