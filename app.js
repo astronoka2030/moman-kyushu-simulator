@@ -260,7 +260,7 @@ function roster(i){
   const section=$('team'+i), t=teams[i];
   section.innerHTML=`<p id="sum${i}">${totalText(i)}</p><button data-action="add">名士を追加</button> ${select('sort'+i,orderNames,'keep')}
   <div class="scroll roster"><table><thead><tr><th>順 / ID</th><th>実力（億）</th><th>アイテム</th><th>追加（億）</th><th>移動・削除</th></tr></thead><tbody>
-  ${t.map((u,j)=>`<tr data-row="${j}"><td>${j+1} / #${u.id}</td><td>${input('p'+i+'-'+j,u.power)}</td><td>${select('item'+i+'-'+j,itemNames,u.item)}</td><td>${u.item==='summon'?input('e'+i+'-'+j,u.extra):'—'}</td><td><button data-action="up" ${j?'':'disabled'}>↑</button> <button data-action="down" ${j<t.length-1?'':'disabled'}>↓</button> <button data-action="remove" aria-label="削除">×</button></td></tr>`).join('')}
+  ${t.map((u,j)=>`<tr data-row="${j}"><td>${j+1} / #${u.id}${u.name?'<br>'+escapeHTML(u.name):''}</td><td>${input('p'+i+'-'+j,u.power)}</td><td>${select('item'+i+'-'+j,itemNames,u.item)}</td><td>${u.item==='summon'?input('e'+i+'-'+j,u.extra):'—'}</td><td><button data-action="up" ${j?'':'disabled'}>↑</button> <button data-action="down" ${j<t.length-1?'':'disabled'}>↓</button> <button data-action="remove" aria-label="削除">×</button></td></tr>`).join('')}
   </tbody></table></div>`;
 }
 function validRosters(){
@@ -422,3 +422,63 @@ mountImporter({
   unit:makeUnit,
   save:saveLineups
 });
+
+const lineupCsvHeader = '出陣順,名士名,実力（億）,アイテム,追加実力（億）';
+function parseLineupCsv(text){
+  const lines=text.replace(/^\uFEFF/,'').split(/\r\n|\n|\r/);
+  if(lines[0].trim()!==lineupCsvHeader)throw Error('1行目はCSVひな形の見出しを使ってください。');
+  const units=new Map();
+  function powerOf(value){
+    const n=Number(value);
+    return /^\d+(?:\.\d{1,4})?$/.test(value)&&n>0&&n<=999999?n:null;
+  }
+  for(let i=1;i<lines.length;i++){
+    if(!lines[i].trim())continue;
+    const fields=[...(','+lines[i]).matchAll(/,(?:"((?:[^"]|"")*)"|([^,"]*))/g)];
+    if(fields.length!==5||fields.map(match=>match[0]).join('')!==','+lines[i])throw Error((i+1)+'行目は5列で入力してください。');
+    const clean=fields.map(match=>(match[1]??match[2]).replace(/""/g,'"').trim());
+    const [order,name,powerText,itemName,extraText]=clean;
+    const id=Number(order),power=powerOf(powerText);
+    const item=Object.keys(itemNames).find(key=>itemNames[key]===itemName);
+    const extra=item==='summon'?powerOf(extraText):5;
+    if(!/^\d+$/.test(order)||id<1||id>100||units.has(id))throw Error((i+1)+'行目の出陣順が重複、または範囲外です。');
+    if(power===null||!item||extra===null||(item!=='summon'&&extraText))throw Error((i+1)+'行目の実力・アイテム・追加実力を確認してください。');
+    units.set(id,{...makeUnit(power,id,item,extra),name});
+  }
+  if(!units.size)throw Error('名士を1人以上入力してください。');
+  const ordered=[...units.values()].sort((a,b)=>a.id-b.id);
+  if(ordered.some((unit,index)=>unit.id!==index+1))throw Error('出陣順は1から欠番なしで入力してください。');
+  return ordered;
+}
+
+let csvDraft=null,csvReadNumber=0;
+$('csvFile').onchange=async event=>{
+  const read=++csvReadNumber;
+  const file=event.target.files[0];
+  csvDraft=null;
+  $('csvApply').disabled=true;
+  $('csvReview').replaceChildren();
+  $('csvStatus').textContent=file?'確認中…':'';
+  if(!file)return;
+  try{
+    if(file.size>128000)throw Error('CSVは128KB以内にしてください。');
+    const units=parseLineupCsv(await file.text());
+    if(read!==csvReadNumber)return;
+    csvDraft=units;
+    $('csvStatus').textContent=`${units.length}人・合計${fmt(sum(units))}億を読み込みました。内容と反映先を確認してください。`;
+    $('csvReview').innerHTML='<table><thead><tr><th>順</th><th>名士</th><th>実力（億）</th><th>アイテム</th><th>追加（億）</th></tr></thead><tbody>'+
+      units.map(u=>`<tr><td>${u.id}</td><td>${escapeHTML(u.name)}</td><td>${u.power}</td><td>${itemNames[u.item]}</td><td>${u.item==='summon'?u.extra:'—'}</td></tr>`).join('')+'</tbody></table>';
+    $('csvApply').disabled=false;
+  }catch(error){
+    if(read===csvReadNumber)$('csvStatus').textContent=error.message;
+  }
+};
+$('csvApply').onclick=()=>{
+  if(!csvDraft)return;
+  const side=Number(value('csvSide'));
+  teams[side]=csvDraft.map(unit=>({...unit}));
+  if(side===1)$('mode').value='fixed';
+  roster(side);reset();updateCondition();
+  $('lineup'+side).open=true;
+  $('csvStatus').textContent=side===1?'対戦相手に反映し、固定編成モードに切り替えました。':'NoNameに反映しました。';
+};
