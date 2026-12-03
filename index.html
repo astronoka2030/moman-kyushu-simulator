@@ -19,7 +19,7 @@
 <section id="battlePane"><div class="help-heading"><h2>対戦</h2><button type="button" class="help-button" data-help="battle" aria-label="対戦の説明" aria-haspopup="dialog">？</button></div><div id="arena" class="arena"></div><p id="battleStatus" role="status"></p><div class="actions"><button id="next">1戦進める</button><button id="auto">自動対戦</button><button id="reset">リセット</button></div><ol id="log"></ol></section>
 <section id="lineups"><div class="help-heading"><h2>編成編集</h2><button type="button" class="help-button" data-help="lineups" aria-label="編成編集の説明" aria-haspopup="dialog">？</button></div>
 <details id="importPane"><summary>スクショから実力を取り込む</summary>
-<p>出陣画面のスクショをまとめて選び、画像ごとに最初の出陣番号と写っている人数を入力してください。最上段左の「実力の数字」の中央をタップすると読み取ります。前の画像と重なる場合は、画像に表示された番号を入力してください。</p>
+<p>出陣画面のスクショをまとめて選び、画像ごとに最初に見える出陣番号と、青い印を含む枠数を入力してください。最上段左の「実力の数字」の中央をタップすると読み取ります。前の画像と重なる場合も、ゲームに表示された番号を入力してください。青い印の枠は神兵降臨の追加名士として直前の番号にまとめます。読み取り後に「青い印の枠を確認・修正」で調整できます。</p>
 <div class="actions"><label>反映先<select id="importSide"><option value="0">NoName</option><option value="1">対戦相手</option></select></label><label>スクショを選択<input id="importFiles" type="file" accept="image/*" multiple></label></div>
 <div id="importImages"></div><p id="importStatus" role="status"></p><div id="importReview"></div>
 </details>
@@ -33,4 +33,4 @@
   <p id="helpBody"></p>
   <form method="dialog"><button autofocus>閉じる</button></form>
 </dialog>
-<script src="./ocr.js?v=5" defer></script><script src="./app.js?v=8" defer></script></html>
+<script src="./ocr.js?v=9" defer></script><script src="./app.js?v=8" defer></script></html>

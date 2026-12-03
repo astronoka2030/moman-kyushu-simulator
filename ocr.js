@@ -53,8 +53,34 @@ function scanBoard(canvas, firstY, count) {
     crop.width=74;crop.height=25;
     const pixels=ctx.getImageData(x,y,74,25);
     crop.getContext('2d').putImageData(pixels,0,0);
-    return {value:readValue(pixels.data,digitTemplates),clip:crop.toDataURL()};
+    return {value:readValue(pixels.data,digitTemplates),clip:crop.toDataURL(),summon:isSummonBadge(ctx,153+167*(i%4),y-21)};
   });
+}
+
+function isSummonBadge(ctx,x,y) {
+  const pixels=ctx.getImageData(x-11,y-10,24,22).data;
+  let count=0;
+  for(let i=0;i<pixels.length;i+=4){
+    const [r,g,b]=[pixels[i],pixels[i+1],pixels[i+2]];
+    if(g>105&&b>138&&b-r>65&&g-r>40)count++;
+  }
+  return count>=80;
+}
+
+function mergeBoardPages(pages) {
+  const values=new Map(), summons=new Map();
+  for(const page of pages){
+    let id=page.first.valueAsNumber;
+    if(!Number.isInteger(id)||id<1||id>100)continue;
+    for(const row of page.rows){
+      const key=row.summon?id-1:id++;
+      if(key<1||key>100)throw Error('最初の出陣番号と青い印の枠を確認してください。');
+      const target=row.summon?summons:values;
+      if(!target.has(key))target.set(key,[]);
+      target.get(key).push(row);
+    }
+  }
+  return {values,summons};
 }
 
 function mountImporter({getTeam,applyTeam,itemOptions,unit,save}) {
@@ -62,25 +88,17 @@ function mountImporter({getTeam,applyTeam,itemOptions,unit,save}) {
   const images=byId('importImages'),review=byId('importReview'),status=byId('importStatus');
   const side=byId('importSide');
   let pages=[], generation=0, draft=[];
-  function merge(){
-    const values=new Map();
-    for(const page of pages){
-      const first=+page.first.value;
-      if(!Number.isInteger(first)||first<1||first+page.rows.length>101)continue;
-      page.rows.forEach((row,index)=>{
-        const id=first+index;
-        if(!values.has(id))values.set(id,[]);
-        values.get(id).push(row);
-      });
-    }
-    return values;
-  }
   function makeReview(){
     review.replaceChildren();
-    const values=merge();
+    let values,summons;
+    try{({values,summons}=mergeBoardPages(pages));}
+    catch(error){status.textContent=error.message;return;}
     if(!values.size){status.textContent='画像内の数字をタップして読み取ってください。';return;}
+    if(pages.some(p=>p.rows.length&&!p.first.validity.valid)){
+      status.textContent='読み取った画像の最初の出陣番号を入力してください。';return;
+    }
     const base=getTeam(+side.value);
-    const last=Math.max(...values.keys());
+    const last=Math.max(...values.keys(),...summons.keys());
     const size=document.createElement('input');
     size.type='number';size.min=last;size.max=100;size.value=Math.max(last,base.length);
     const sizeLabel=document.createElement('label');
@@ -97,7 +115,7 @@ function mountImporter({getTeam,applyTeam,itemOptions,unit,save}) {
       }
       apply.disabled=false;
       const rows=document.createElement('table');
-      rows.innerHTML='<thead><tr><th>出陣順</th><th>画像</th><th>今回（億）</th><th>前回（億）</th><th>差（億）</th><th>アイテム</th></tr></thead>';
+      rows.innerHTML='<thead><tr><th>出陣順</th><th>画像</th><th>今回（億）</th><th>前回（億）</th><th>差（億）</th><th>アイテム</th><th>追加名士（億）</th></tr></thead>';
       const body=rows.createTBody();
       for(let i=0;i<count;i++){
         const previous=base[i], reads=values.get(i+1)||[];
@@ -127,10 +145,26 @@ function mountImporter({getTeam,applyTeam,itemOptions,unit,save}) {
         power.oninput=showDelta;
         showDelta();
         const item=document.createElement('select');
-        item.innerHTML=itemOptions('none');
+        const additions=summons.get(i+1)||[];
+        item.innerHTML=itemOptions(additions.length?'summon':'none');
+        const extra=document.createElement('input');
+        extra.type='number';extra.min='.01';extra.max='999999';extra.step='any';extra.required=true;
+        extra.setAttribute('aria-label',i+1+'番の追加名士の実力');
+        const extraValues=[...new Set(additions.map(r=>r.value).filter(Boolean).map(Number))];
+        extra.value=additions.length?(extraValues.length===1?extraValues[0]:''):5;
+        extra.placeholder='要確認';
         item.setAttribute('aria-label',i+1+'番のアイテム');
         row.insertCell().append(item);
-        draft.push({power,item});
+        const extraCell=row.insertCell();
+        extraCell.append(extra);
+        for(const read of additions){
+          if(!read.clip)continue;
+          const img=document.createElement('img');img.src=read.clip;img.alt='追加名士の実力';extraCell.append(img);
+        }
+        if(extraValues.length>1)extraCell.append(' 読取の不一致');
+        item.onchange=()=>{extra.hidden=item.value!=='summon';};
+        item.onchange();
+        draft.push({power,item,extra});
       }
       table.replaceChildren(rows);
     }
@@ -140,8 +174,10 @@ function mountImporter({getTeam,applyTeam,itemOptions,unit,save}) {
     apply.onclick=()=>{
       const invalid=draft.findIndex(r=>!r.power.validity.valid||!Number.isFinite(r.power.valueAsNumber));
       if(invalid>=0){status.textContent=invalid+1+'番の実力を入力してください。';draft[invalid].power.focus();return;}
+      const missing=draft.findIndex(r=>r.item.value==='summon'&&(!r.extra.validity.valid||!Number.isFinite(r.extra.valueAsNumber)));
+      if(missing>=0){status.textContent=missing+1+'番の追加名士の実力を入力してください。';draft[missing].extra.focus();return;}
       if(!draft.length)return;
-      applyTeam(+side.value,draft.map((r,i)=>unit(r.power.valueAsNumber,i+1,r.item.value)));
+      applyTeam(+side.value,draft.map((r,i)=>unit(r.power.valueAsNumber,i+1,r.item.value,r.item.value==='summon'?r.extra.valueAsNumber:5)));
       save();
       status.textContent=draft.length+'人の編成を反映しました。';
     };
@@ -159,7 +195,7 @@ function mountImporter({getTeam,applyTeam,itemOptions,unit,save}) {
         const panel=document.createElement('div');panel.className='import-image';
         const title=document.createElement('p');title.textContent=file.name;
         const first=document.createElement('input');
-        first.type='number';first.min=1;first.max=100;first.value=1+16*index;
+        first.type='number';first.required=true;first.min=1;first.max=100;first.value=index===0?1:'';
         const count=document.createElement('input');
         count.type='number';count.min=1;count.max=16;count.value=16;
         const label=(text,input)=>{const el=document.createElement('label');el.append(text,input);return el;};
@@ -168,6 +204,9 @@ function mountImporter({getTeam,applyTeam,itemOptions,unit,save}) {
         bitmap.close();
         const action=document.createElement('button');action.textContent='指定した高さで読み直す';
         const y=document.createElement('input');y.type='number';y.min=1;y.value=607;
+        const flags=document.createElement('details');
+        const summary=document.createElement('summary');summary.textContent='青い印の枠を確認・修正';
+        const checks=document.createElement('div');flags.append(summary,checks);
         const page={first,rows:[]};pages.push(page);
         function scan(){
           const n=count.valueAsNumber, top=y.valueAsNumber;
@@ -175,6 +214,13 @@ function mountImporter({getTeam,applyTeam,itemOptions,unit,save}) {
             status.textContent='人数は1～16人、高さは整数で入力してください。';return;
           }
           page.rows=scanBoard(canvas,top,n);
+          checks.replaceChildren();
+          page.rows.forEach((row,index)=>{
+            const flag=document.createElement('input');flag.type='checkbox';flag.checked=row.summon;
+            flag.onchange=()=>{row.summon=flag.checked;makeReview();};
+            checks.append(label((index+1)+'枠目',flag));
+          });
+          flags.open=page.rows.some(row=>row.summon);
           makeReview();
         }
         canvas.onclick=event=>{
@@ -185,7 +231,7 @@ function mountImporter({getTeam,applyTeam,itemOptions,unit,save}) {
         first.onchange=()=>{if(page.rows.length)makeReview();};
         count.onchange=()=>{if(page.rows.length)scan();};
         action.onclick=scan;
-        panel.append(title,label('最初の出陣番号',first),label('写っている人数',count),canvas,label('読み取りの高さ',y),action);
+        panel.append(title,label('最初の出陣番号',first),label('写っている枠数（青い印を含む）',count),canvas,flags,label('読み取りの高さ',y),action);
         images.append(panel);
       }catch{
         if(id!==generation)return;
