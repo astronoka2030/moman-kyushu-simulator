@@ -144,7 +144,48 @@ const fmt=n=>n.toLocaleString('ja-JP',{maximumFractionDigits:2});
 const opts=(items,selected)=>Object.entries(items).map(([v,t])=>`<option value="${v}" ${String(v)===String(selected)?'selected':''}>${t}</option>`).join('');
 const select=(id,items,v)=>`<select id="${id}">${opts(items,v)}</select>`;
 const input=(id,v,min=.01,max=999999)=>`<input id="${id}" type="number" step="any" min="${min}" max="${max}" value="${v}" required>`;
-const label=(text,field)=>`<label>${text}${field}</label>`;
+const helpText={
+  compare:['勝率比較','同じ1万通りの仮想相手と、各編成案を対戦させます。\n例えば6,000勝なら推定勝率は60％。出した数字は設定した相手での目安です。\n「適用」で、その案をNoNameの出陣表に入れて対戦できます。'],
+  optimize:['有利な編成を探索','出陣順やアイテムを少しずつ変えて、有利な案を探します。見つけた案は結果に「探索した編成」として追加されます。'],
+  opponent:['同盟名','次に戦う同盟の名前を入れます。名前を変えると、対戦画面や結果に表示されます。'],
+  total:['仮想総実力（億）','相手全員の実力を足した値です。出陣総実力が分かれば入力します。分からなければ仮の値で試せます。繁栄度とは別の数字です。'],
+  count:['仮想人数','相手が実際に出す名士の人数を想定して入れます。分からなければ仮の人数で試せます。'],
+  spread:['実力のばらつき','「均等」は全員がほぼ同じ実力。「大」は強い人と弱い人の差が大きくなります。迷ったら「中」で試せます。'],
+  enemyOrder:['出陣順','相手が出てくる順番です。昇順は弱い人から、降順は強い人から。強弱混合は弱い人と強い人を交互に並べます。'],
+  policy:['相手のアイテム','相手が使うアイテムの想定です。「なし」で試したあと、別のアイテムに変えると結果の違いを見られます。'],
+  enemyExtra:['相手の追加名士','相手が神兵降臨を使ったときに増える名士1人分の実力です。'],
+  mode:['対戦相手の作り方','仮想編成なら、相手を作り直しながら各案を1万回ずつ試します。固定編成なら、対戦相手の出陣表を使って各案を1回ずつ試します。'],
+  extra:['候補案の追加名士','神兵降臨を使うNoNameの候補案で、追加される名士1人分の実力です。手動で編集中の名士は、出陣表から個別に設定できます。'],
+  seed:['乱数シード','仮想の練習相手を選ぶための番号です。\n同じ数字なら、同じ条件で同じ相手が出ます。数字を変えると、別の組み合わせになります。\nNoNameの編成を比べるときは、数字をそのままにしておけばOKです。'],
+  morale:['軍心優勢','軍心で有利な側を選びます。どちらが有利か分からなければ「なし」で試せます。'],
+  moralePct:['軍心加算','軍心で有利な側の実力を何％増やすかです。10なら、実力10億の名士が11億になります。'],
+  cap:['連勝上限','名士が何連勝したら交代するかです。設定した回数に達すると、HPが残っていても退場します。'],
+  last:['背水倍率','背水の陣を使った名士のHPにかける倍率です。この名士は勝ってもその戦闘で退場します。'],
+  decoy:['陽動減少','陽動作戦で、相手のその時点のHPを何％減らすかです。'],
+  boost:['破竹倍率','破竹の勢いが発動したとき、名士のHPにかける倍率です。'],
+  order:['同時発動の先行','両側のアイテムが同時に発動するとき、先に処理する側です。ゲーム内の順番が分からないときに条件を変えて試せます。'],
+  summon:['追加名士の出陣順','神兵降臨で増えた名士を、使った名士の直後か最後尾に置く設定です。'],
+  battle:['対戦','「1戦進める」は名士同士の対戦を1回だけ進めます。「自動対戦」は決着まで進めます。リセットで対戦とログを初期化できます。'],
+  lineups:['編成編集','「NoNameの出陣編成」を開くと、実力とアイテムを変更できます。↑↓で順番を変更。変更した編成を次回も使いたいなら「この端末に編成を保存」を押します。'],
+  heat:['戦力別アイテム効果','縦がNoName、横が相手の実力です。例えば＋3なら、アイテムなしの場合より初戦後の実力差がNoNameに3億有利です。']
+};
+const label=(text,field)=>{
+  const key=/id="([^"]+)"/.exec(field)?.[1];
+  if(!helpText[key])return `<label>${text}${field}</label>`;
+  return `<div class="help-field"><div class="help-group"><label for="${key}">${text}</label>
+    <button type="button" class="help-button" data-help="${key}" aria-label="${text}の説明" aria-haspopup="dialog">？</button></div>${field}</div>`;
+};
+function openHelp(key){
+  const entry=helpText[key];
+  if(!entry)return;
+  $('helpTitle').textContent=entry[0];
+  $('helpBody').textContent=entry[1];
+  $('helpDialog').showModal();
+}
+document.addEventListener('click',event=>{
+  const button=event.target.closest('button[data-help]');
+  if(button)openHelp(button.dataset.help);
+});
 const value=id=>$(id).value;
 function num(id,integer=false){
   const field=$(id), n=field.valueAsNumber;
@@ -155,13 +196,13 @@ const enemyOrders={asc:'昇順',desc:'降順',random:'ランダム',mix:'強弱�
 $('enemyFields').innerHTML=[
   label('同盟名','<input id="opponent" type="text" value="電猫" maxlength="32">'),
   label('仮想総実力（億）',input('total',420)),label('仮想人数',input('count',34,1,100)),
-  label('ばらつき',select('spread',{0:'均等','0.55':'中',1:'大'},.55)),
+  label('実力のばらつき',select('spread',{0:'均等','0.55':'中',1:'大'},.55)),
   label('出陣順',select('enemyOrder',enemyOrders,'random')),
   label('アイテム',select('policy',{none:'なし',summon:'全員神兵',boost:'破竹中心',mix:'背水混合',decoy8:'陽動8人混合',sample:'試行ごとに変更'},'none')),
   label('追加名士（億）',input('enemyExtra',5))
 ].join('');
 $('analysisFields').innerHTML=[
-  label('対戦相手の評価条件',select('mode',{virtual:'仮想編成を毎回生成',fixed:'画面の編成を固定'},'virtual')),
+  label('対戦相手の作り方',select('mode',{virtual:'仮想編成を毎回生成',fixed:'画面の編成を固定'},'virtual')),
   label('候補案の追加名士（億）',input('extra',5)),
   label('乱数シード',input('seed',20261203,-2147483648,4294967295))
 ].join('');
