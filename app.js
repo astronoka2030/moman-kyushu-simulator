@@ -100,12 +100,17 @@ function step(battle, describe=false) {
   const diff=players[0].hp-players[1].hp;
   players.forEach((p,i)=>{
     p.hp=Math.max(0,i===0?diff:-diff);
-    if(p.hp>EPS) p.streak++;
-    if(p.hp<=EPS || p.item==='last' || p.streak>=rules.cap){
-      sides[i].index++;
-      if(events&&p.hp>EPS) events.push(label(i)+' #'+p.id+' '+(p.item==='last'?'背水':'連勝上限')+'で退場');
-    }
+    if(p.hp<=EPS) sides[i].index++;
+    else p.streak++;
   });
+  // A knockout of the final opponent ends the match before forced rotation.
+  if(outcome(battle)===null){
+    players.forEach((p,i)=>{
+      if(p.hp<=EPS || (p.item!=='last' && p.streak<rules.cap)) return;
+      sides[i].index++;
+      if(events) events.push(label(i)+' #'+p.id+' '+(p.item==='last'?'背水':'連勝上限')+'で退場');
+    });
+  }
   battle.round++;
   return describe?{before,players,events}:null;
 }
