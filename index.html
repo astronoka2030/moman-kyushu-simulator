@@ -1,8 +1,8 @@
 <!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>九州制覇 編成シミュレーター</title>
-<link rel="stylesheet" href="./style.css?v=4">
+<link rel="stylesheet" href="./style.css?v=5">
 <h1>九州制覇 編成シミュレーター</h1>
-<p>NoName（1.86兆・在籍36人） × 電猫（2.09兆・在籍34人）</p>
-<small>脱落戦第1ラウンド。NoNameの軍心表示は170.39万。軍心優勢はルール設定から指定できます。</small>
+<p>NoName（1.86兆・在籍36人） × <span data-opponent>電猫</span></p>
+<small>軍心優勢はルール設定から指定できます。</small>
 <nav aria-label="画面内メニュー"><a href="#analysis">勝率比較</a><a href="#battlePane">対戦</a><a href="#lineups">編成編集</a><a href="#heatPane">効果表</a></nav>
 <section id="analysis"><h2>編成案の勝率比較</h2>
 <p class="condition" id="condition"></p>
@@ -10,15 +10,21 @@
 <p id="status" role="status">比較すると、勝数と推定勝率がここに表示されます。</p>
 <progress id="trialProgress" aria-label="試行の進み具合" max="10000" value="0" hidden></progress>
 <div id="results"></div>
-<details id="scenarioSettings"><summary>電猫の仮想戦力・試行条件を変更</summary>
-<p><small>420億・34人と追加名士5億は仮の数値です。電猫の残存戦力は不明です。</small></p>
-<div id="enemyFields"></div><div id="analysisFields"></div><button id="generate">仮想電猫を対戦画面にも反映</button>
+<details id="scenarioSettings"><summary>対戦相手・試行条件を変更</summary>
+<p><small>420億・34人と追加名士5億は仮の数値です。相手の実力が分かれば入力してください。</small></p>
+<div id="enemyFields"></div><div id="analysisFields"></div><button id="generate">仮想編成を対戦画面にも反映</button>
 <p id="generationStatus" role="status"></p>
-<p><small>同じ仮想電猫1万編成を全候補で共有します。固定編成の場合は各案1回の対戦です。探索では240編成で候補を選び、別の1万編成で評価します。</small></p></details></section>
+<p><small>同じ仮想相手1万編成を全候補で共有します。固定編成の場合は各案1回の対戦です。探索では240編成で候補を選び、別の1万編成で評価します。</small></p></details></section>
 <section id="battlePane"><h2>対戦</h2><div id="arena" class="arena"></div><p id="battleStatus" role="status"></p><div class="actions"><button id="next">1戦進める</button><button id="auto">自動対戦</button><button id="reset">リセット</button></div><ol id="log"></ol></section>
 <section id="lineups"><h2>編成編集</h2>
+<details id="importPane"><summary>スクショから実力を取り込む</summary>
+<p>出陣画面のスクショをまとめて選び、画像ごとに最初の出陣番号と写っている人数を入力してください。最上段左の「実力の数字」の中央をタップすると読み取ります。前の画像と重なる場合は、画像に表示された番号を入力してください。</p>
+<div class="actions"><label>反映先<select id="importSide"><option value="0">NoName</option><option value="1">対戦相手</option></select></label><label>スクショを選択<input id="importFiles" type="file" accept="image/*" multiple></label></div>
+<div id="importImages"></div><p id="importStatus" role="status"></p><div id="importReview"></div>
+</details>
+<div class="actions"><button id="saveLineups">この端末に編成を保存</button></div><p id="saveStatus" role="status"></p>
 <details id="lineup0"><summary>NoNameの出陣編成</summary><p><small>スクショの35人を出陣順どおりに反映。アイテムは種類を確認できていないため初期設定では未装備です。</small></p><div id="team0"></div></details>
-<details id="lineup1"><summary>電猫の出陣編成</summary><div id="team1"></div></details>
+<details id="lineup1"><summary><span data-opponent>電猫</span>の出陣編成</summary><div id="team1"></div></details>
 <details><summary>ルール設定</summary><p>現在HP同士を相殺し、勝者は残存HPを持ち越します。アイテムは名士の初戦に発動します。</p><div id="rules"></div><small>同時に残存0人の場合は引き分け。軍心は追加名士にも適用。アイテム効果の設定は暫定です。</small></details></section>
 <section id="heatPane"><h2>戦力別アイテム効果</h2><p><small>初戦後の残存実力差がアイテムなしから何億変わるか。プラスはNoNameに有利です。</small></p><div id="heatFields"></div><button id="heatButton">更新</button><div id="heat" class="scroll"></div></section>
-<script src="./app.js?v=4" defer></script></html>
+<script src="./ocr.js?v=5" defer></script><script src="./app.js?v=5" defer></script></html>

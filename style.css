@@ -12,3 +12,11 @@ nav{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0}nav a{color:#f4f0e5;backgr
 .roster th:first-child,.roster td:first-child{position:sticky;left:0;background:#182527}.roster th:first-child{z-index:2}
 .roster input{width:70px}.roster select{max-width:104px}
 @media(prefers-reduced-motion:reduce){.hit{animation:none}}
+
+.import-image{border-top:1px solid #536966;padding:10px 0}
+.import-image canvas{display:block;width:min(100%,355px);height:auto;cursor:crosshair;touch-action:manipulation}
+.import-image p{overflow-wrap:anywhere}
+.import-result{margin-top:10px}
+.import-result img{display:block;min-width:74px;max-width:148px;background:#1b2424}
+.import-result select{min-width:95px}
+.import-result input[type=number]{width:82px}

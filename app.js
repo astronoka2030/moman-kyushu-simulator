@@ -77,7 +77,7 @@ function step(battle, describe=false) {
   const {sides,rules}=battle;
   const players=sides.map(current);
   const events=describe?[]:null;
-  const label=i=>i===0?'NoName':'電猫';
+  const label=i=>names[i];
   const first=rules.order==='right'||(rules.order==='high'&&players[1].hp>players[0].hp)?1:0;
   for(const i of [first,1-first]){
     const p=players[i], enemy=players[1-i], side=sides[i];
@@ -153,6 +153,7 @@ function num(id,integer=false){
 }
 const enemyOrders={asc:'昇順',desc:'降順',random:'ランダム',mix:'強弱混合'};
 $('enemyFields').innerHTML=[
+  label('同盟名','<input id="opponent" type="text" value="電猫" maxlength="32">'),
   label('仮想総実力（億）',input('total',420)),label('仮想人数',input('count',34,1,100)),
   label('ばらつき',select('spread',{0:'均等','0.55':'中',1:'大'},.55)),
   label('出陣順',select('enemyOrder',enemyOrders,'random')),
@@ -160,14 +161,14 @@ $('enemyFields').innerHTML=[
   label('追加名士（億）',input('enemyExtra',5))
 ].join('');
 $('analysisFields').innerHTML=[
-  label('電猫の評価条件',select('mode',{virtual:'仮想編成を毎回生成',fixed:'画面の編成を固定'},'virtual')),
+  label('対戦相手の評価条件',select('mode',{virtual:'仮想編成を毎回生成',fixed:'画面の編成を固定'},'virtual')),
   label('候補案の追加名士（億）',input('extra',5)),
   label('乱数シード',input('seed',20261203,-2147483648,4294967295))
 ].join('');
 const ruleFields=[
- ['morale','軍心優勢',{none:'なし',left:'NoName',right:'電猫'}],['moralePct','軍心加算（％）',0,100],
+ ['morale','軍心優勢',{none:'なし',left:'NoName',right:'対戦相手'}],['moralePct','軍心加算（％）',0,100],
  ['cap','連勝上限',1,200],['last','背水倍率',.01,100],['decoy','陽動減少（％）',0,100],['boost','破竹倍率',.01,100],
- ['order','同時発動の先行',{left:'NoName',right:'電猫',high:'HPが高い側（同値はNoName）'}],
+ ['order','同時発動の先行',{left:'NoName',right:'対戦相手',high:'HPが高い側（同値はNoName）'}],
  ['summon','追加名士の順',{next:'使用者の直後',end:'最後尾'}]
 ];
 const rules=()=>Object.fromEntries(ruleFields.map(([id,,spec])=>[id,typeof spec==='object'?value(id):num(id,id==='cap')]));
@@ -179,8 +180,31 @@ function config(){
 }
 const seed=()=>num('seed',true);
 const names=['NoName','電猫'];
+const escapeHTML=text=>String(text).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const storageKey='kyushu-lineups-v5';
+function setOpponent(){
+  names[1]=$('opponent').value.trim()||'対戦相手';
+  document.querySelectorAll('[data-opponent]').forEach(el=>el.textContent=names[1]);
+}
 let teams=[initial.map((v,i)=>makeUnit(v,i+1)),generate(config(),rng(seed()))];
 let battle,timer,job;
+const savedFields=['opponent','total','count','spread','enemyOrder','policy','enemyExtra','mode','extra','seed',...ruleFields.map(([id])=>id)];
+function saveLineups(){
+  try{
+    validRosters();
+    localStorage.setItem(storageKey,JSON.stringify({teams,fields:Object.fromEntries(savedFields.map(id=>[id,value(id)]))}));
+    $('saveStatus').textContent='編成と条件をこのブラウザーに保存しました。';
+  }catch(error){$('saveStatus').textContent='保存できませんでした。 '+error.message;}
+}
+try{
+  const saved=JSON.parse(localStorage.getItem(storageKey));
+  if(saved?.teams?.length===2){
+    teams=saved.teams;
+    savedFields.forEach(id=>{if(saved.fields?.[id]!==undefined)$(id).value=saved.fields[id];});
+  }
+}catch{}
+$('saveLineups').onclick=saveLineups;
+setOpponent();
 function stop(){
   clearInterval(timer);timer=null;$('auto').textContent='自動対戦';
 }
@@ -188,7 +212,7 @@ function reset(){
   stop();battle=null;$('log').replaceChildren();
   $('next').disabled=$('auto').disabled=false;
   $('battleStatus').textContent='対戦待機中';
-  $('arena').innerHTML=teams.map((t,i)=>`<div><b>${names[i]}</b><br>残存 ${t.length}人</div>`).join('');
+  $('arena').innerHTML=teams.map((t,i)=>`<div><b>${escapeHTML(names[i])}</b><br>残存 ${t.length}人</div>`).join('');
 }
 function totalText(i){
   const t=teams[i], s=sum(t);
@@ -238,7 +262,7 @@ for(const i of [0,1]){
   };
 }
 $('generate').onclick=()=>{
-  try{teams[1]=generate(config(),rng(seed()));roster(1);reset();$('generationStatus').textContent='電猫の対戦編成に反映しました。';updateCondition();}
+  try{teams[1]=generate(config(),rng(seed()));roster(1);reset();$('generationStatus').textContent='対戦画面に仮想編成を反映しました。';updateCondition();}
   catch(error){$('generationStatus').textContent=error.message;}
 };
 $('rules').oninput=reset;
@@ -253,7 +277,7 @@ function advance(){
     }
     $('arena').innerHTML=battle.sides.map((side,i)=>{
       const p=current(side);
-      return `<div class="hit"><b>${names[i]}</b><br>残存 ${remaining(side)}人${p?`<br>#${p.id} ／ ${p.streak}連勝<br>HP ${fmt(p.hp)}億<progress max="${Math.max(p.base,p.hp)}" value="${p.hp}"></progress>`:''}</div>`;
+      return `<div class="hit"><b>${escapeHTML(names[i])}</b><br>残存 ${remaining(side)}人${p?`<br>#${p.id} ／ ${p.streak}連勝<br>HP ${fmt(p.hp)}億<progress max="${Math.max(p.base,p.hp)}" value="${p.hp}"></progress>`:''}</div>`;
     }).join('');
     $('battleStatus').textContent=`第${battle.round}戦`+(result===null?'':result===0?' ／ 引き分け':' ／ '+names[result===1?0:1]+' 勝利');
     if(result!==null){stop();$('next').disabled=$('auto').disabled=true;}
@@ -266,11 +290,11 @@ function updateCondition(){
   const fixed=value('mode')==='fixed';
   $('compare').textContent=fixed?'固定編成で各案を対戦':'各案を1万回試す';
   const policy=$('policy').selectedOptions[0].textContent;
-  $('condition').textContent=fixed?`電猫の編集済み編成を使用 ／ ${totalText(1)}`:
-    `仮想電猫 ${value('total')||'—'}億・${value('count')||'—'}人 ／ アイテム ${policy}`;
+  $('condition').textContent=fixed?`対戦相手の編集済み編成を使用 ／ ${totalText(1)}`:
+    `仮想 ${names[1]} ${value('total')||'—'}億・${value('count')||'—'}人 ／ アイテム ${policy}`;
   if(!job&&$('results').childElementCount) $('status').textContent='下の結果は前回の条件です。変更後の条件で比較を実行してください。';
 }
-$('scenarioSettings').oninput=updateCondition;
+$('scenarioSettings').oninput=e=>{if(e.target.id==='opponent'){setOpponent();reset();}updateCondition();};
 const pause=()=>new Promise(resolve=>setTimeout(resolve,0));
 async function analyze(optimize){
   if(job)return;
@@ -325,7 +349,7 @@ async function analyze(optimize){
       teams[0]=candidates[+e.target.dataset.plan].units.map(u=>({...u}));
       roster(0);reset();$('lineup0').open=true;$('status').textContent=candidates[+e.target.dataset.plan].name+'をNoNameの表に適用しました。';
     };
-    $('status').textContent=fixed?'固定編成で各案を1回判定しました。':`各案10,000試行完了 ／ 仮想電猫 ${fmt(cfg.total)}億・${cfg.count}人`;
+    $('status').textContent=fixed?'固定編成で各案を1回判定しました。':`各案10,000試行完了 ／ 仮想 ${names[1]} ${fmt(cfg.total)}億・${cfg.count}人`;
   }catch(error){$('status').textContent=error.message;}
   finally{if(progress.value<progress.max)progress.hidden=true;job=null;$('compare').disabled=$('optimize').disabled=false;$('cancel').disabled=true;}
 }
@@ -344,8 +368,19 @@ function heat(){
     }
     const values=axis.map(a=>axis.map(b=>margin(a,b,item)-margin(a,b,'none')));
     const max=Math.max(.01,...values.flat().map(Math.abs));
-    $('heat').innerHTML=`<table><thead><tr><th>NoName ↓ / 電猫 →</th>${axis.map(n=>`<th>${n}億</th>`).join('')}</tr></thead><tbody>${values.map((row,i)=>`<tr><th>${axis[i]}億</th>${row.map(n=>`<td style="background:rgba(${n>=0?'38,173,134':'219,91,67'},${.08+.4*Math.abs(n)/max})">${n>EPS?'+':''}${fmt(Math.abs(n)<EPS?0:n)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+    $('heat').innerHTML=`<table><thead><tr><th>NoName ↓ / 相手 →</th>${axis.map(n=>`<th>${n}億</th>`).join('')}</tr></thead><tbody>${values.map((row,i)=>`<tr><th>${axis[i]}億</th>${row.map(n=>`<td style="background:rgba(${n>=0?'38,173,134':'219,91,67'},${.08+.4*Math.abs(n)/max})">${n>EPS?'+':''}${fmt(Math.abs(n)<EPS?0:n)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
   }catch(error){$('heat').textContent=error.message;}
 }
 $('heatButton').onclick=$('heatItem').onchange=heat;
 roster(0);roster(1);reset();heat();updateCondition();
+
+mountImporter({
+  getTeam:i=>teams[i],
+  applyTeam:(i,units)=>{
+    teams[i]=units;roster(i);reset();updateCondition();
+    $('lineup'+i).open=true;
+  },
+  itemOptions:selected=>opts(itemNames,selected),
+  unit:makeUnit,
+  save:saveLineups
+});
