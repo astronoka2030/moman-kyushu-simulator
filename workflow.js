@@ -183,7 +183,8 @@ function mountAlliance(side){
   draw();
 }
 
-function mountItemCard(side){
+function mountOpponentItemCard(){
+  const side=1;
   const card=document.createElement('article');
   card.className='workflow-card';
   card.innerHTML='<h3></h3><div class="workflow-fields">'+itemKeys.map(key=>
@@ -212,7 +213,15 @@ function mountItemCard(side){
       teams[side]=randomItems(teams[side],read(),extra.valueAsNumber,Math.random);
       $('mode').value='fixed';
       roster(side);reset();updateCondition();
-      status.textContent='割り当てました。もう一度押すと同じ人数で抽選し直します。';
+      const lineup=$('lineup'+side);
+      const link=document.createElement('a');
+      link.href='#'+lineup.id;
+      link.textContent=names[side]+'の割り当て結果を見る';
+      link.onclick=()=>{lineup.open=true;};
+      const tally=[...itemKeys,'none'].filter(item=>teams[side].some(unit=>unit.item===item))
+        .map(item=>itemNames[item]+' '+teams[side].filter(unit=>unit.item===item).length+'人').join('・');
+      status.textContent='②「'+names[side]+'の出陣編成」のアイテム欄を更新しました。';
+      status.append(document.createElement('br'),tally,document.createElement('br'),link);
       button.textContent='同じ人数でランダム更新';
     }catch(error){status.textContent=error.message;}
   };
@@ -223,11 +232,11 @@ function mountItemCard(side){
 $('currentOnly').onclick=()=>analyze(false,true);
 mountAlliance(0);mountAlliance(1);
 if(savedProfiles[0]?.ownName)showOwnName(savedProfiles[0].ownName);
-const updateItemCards=[mountItemCard(0),mountItemCard(1)];
+const updateOpponentItems=mountOpponentItemCard();
 const renderRoster=roster;
 roster=function(side){
   renderRoster(side);
-  updateItemCards[side](true);
+  if(side===1)updateOpponentItems(true);
 };
 roster(0);roster(1);reset();heat();updateCondition();
 
