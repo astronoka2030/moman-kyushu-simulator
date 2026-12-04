@@ -53,5 +53,19 @@ button.help-button{width:28px;min-width:28px;min-height:28px;padding:0;font-size
 #openLog:disabled{opacity:.6}
 
 .main-fold > summary{font-size:1.2rem}
-.main-fold[open] > summary{margin-bottom:10px}
-.fold-footer{margin-top:12px}
+details > summary{
+  margin:-12px;padding:12px;border-radius:12px;
+  background:#203638;color:#d7f0e8;
+}
+details[open] > summary{margin-bottom:12px;border-radius:12px 12px 0 0}
+.main-fold > summary{background:#264344;color:#f2ce85}
+.fold-footer{
+  display:flex;justify-content:flex-end;margin:12px -12px -12px;
+  padding:0 12px;background:#203638;border-top:1px solid #385755;border-radius:0 0 12px 12px;
+}
+.fold-footer button,.roster-position{
+  background:transparent;border:0;border-radius:0;color:#b9e9db;font-weight:650;
+}
+.fold-footer button::after{content:'⌃';margin-inline-start:.55em}
+.fold-footer button:hover,.roster-position:hover{text-decoration:underline}
+.roster-position{text-decoration:underline;text-underline-offset:.2em}

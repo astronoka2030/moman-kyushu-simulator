@@ -262,8 +262,8 @@ function totalText(i){
 function roster(i){
   const section=$('team'+i), t=teams[i];
   section.innerHTML=`<p id="sum${i}">${totalText(i)}</p><button data-action="add">名士を追加</button> ${select('sort'+i,orderNames,'keep')}
-  <div class="scroll roster"><table><thead><tr><th>順 / ID</th><th>実力（億）</th><th>アイテム</th><th>追加（億）</th><th>移動・削除</th></tr></thead><tbody>
-  ${t.map((u,j)=>`<tr data-row="${j}"><td>${j+1} / #${u.id}${u.name?'<br>'+escapeHTML(u.name):''}</td><td>${input('p'+i+'-'+j,u.power)}</td><td>${select('item'+i+'-'+j,itemNames,u.item)}</td><td>${u.item==='summon'?input('e'+i+'-'+j,u.extra):'—'}</td><td><button data-action="up" ${j?'':'disabled'}>↑</button> <button data-action="down" ${j<t.length-1?'':'disabled'}>↓</button> <button data-action="remove" aria-label="削除">×</button></td></tr>`).join('')}
+  <div class="scroll roster"><table><thead><tr><th>順（タップで移動） / ID</th><th>実力（億）</th><th>アイテム</th><th>追加（億）</th><th>移動・削除</th></tr></thead><tbody>
+  ${t.map((u,j)=>`<tr data-row="${j}"><td><button type="button" class="roster-position" data-action="move" aria-label="${j+1}番の移動先を指定">${j+1}</button> / #${u.id}${u.name?'<br>'+escapeHTML(u.name):''}</td><td>${input('p'+i+'-'+j,u.power)}</td><td>${select('item'+i+'-'+j,itemNames,u.item)}</td><td>${u.item==='summon'?input('e'+i+'-'+j,u.extra):'—'}</td><td><button data-action="up" ${j?'':'disabled'}>↑</button> <button data-action="down" ${j<t.length-1?'':'disabled'}>↓</button> <button data-action="remove" aria-label="削除">×</button></td></tr>`).join('')}
   </tbody></table></div>`;
 }
 function validRosters(){
@@ -296,8 +296,37 @@ for(const i of [0,1]){
     if(action==='add')t.push(makeUnit(5,Math.max(0,...t.map(u=>u.id))+1));
     else if(action==='remove')t.splice(j,1);
     else{
-      const to=j+(action==='up'?-1:1);
-      [t[j],t[to]]=[t[to],t[j]];
+      let to=j+(action==='up'?-1:1);
+      if(action==='move'){
+        const answer=prompt((t[j].name||'#'+t[j].id)+'の移動先（1〜'+t.length+'番）',String(j+1));
+        if(answer===null)return;
+        to=Number(answer.normalize('NFKC').trim())-1;
+        if(!Number.isInteger(to)||to<0||to>=t.length){
+          alert('移動先は1〜'+t.length+'の整数で入力してください。');
+          return;
+        }
+      }
+      if(to===j||to<0||to>=t.length)return;
+      try{validRosters();}catch(error){alert(error.message);return;}
+      const scroll=section.querySelector('.scroll.roster');
+      const left=scroll.scrollLeft, top=scroll.scrollTop;
+      const rowTop=e.target.closest('tr').getBoundingClientRect().top;
+      t.splice(to,0,t.splice(j,1)[0]);
+      roster(i);reset();resetReplayBattle();
+      const nextScroll=section.querySelector('.scroll.roster');
+      nextScroll.scrollLeft=left;
+      nextScroll.scrollTop=top;
+      const row=nextScroll.querySelector('[data-row="'+to+'"]');
+      const delta=row.getBoundingClientRect().top-rowTop;
+      if(action!=='move'){
+        nextScroll.scrollTop+=delta;
+        window.scrollBy(0,row.getBoundingClientRect().top-rowTop);
+      }else{
+        row.scrollIntoView({block:'nearest',inline:'nearest'});
+      }
+      const button=row.querySelector('[data-action="'+action+'"]');
+      (button.disabled?row.querySelector('[data-action="move"]'):button).focus({preventScroll:true});
+      return;
     }
     roster(i);reset();
   };

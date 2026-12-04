@@ -395,7 +395,7 @@ for(const panel of document.querySelectorAll('details')){
   footer.className='fold-footer';
   const close=document.createElement('button');
   close.type='button';
-  close.textContent='この欄をたたむ';
+  close.textContent='閉じる';
   close.onclick=()=>{
     panel.open=false;
     summary.focus({preventScroll:true});
