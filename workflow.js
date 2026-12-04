@@ -10,7 +10,12 @@ function clearMatchLog(){
   $('openLog').disabled=true;
 }
 function recordMatchRound(event,battle){
-  logRounds.push({
+  logRounds.push(matchRound(event,battle));
+  $('openLog').disabled=false;
+  $('logSummary').textContent=battle.round+'戦の記録があります。';
+}
+function matchRound(event,battle){
+  return {
     round:battle.round,
     names:event.players.map(p=>p.name||'#'+p.id),
     before:event.before,
@@ -18,35 +23,37 @@ function recordMatchRound(event,battle){
     remaining:battle.sides.map(remaining),
     events:event.events,
     result:outcome(battle)
-  });
-  $('openLog').disabled=false;
-  $('logSummary').textContent=battle.round+'戦の記録があります。';
+  };
 }
 const logNumber=n=>fmt(n)+'億';
-function roundEvents(row){
-  return [...row.events,...(row.result===null?[]:[row.result===0?'引き分け':names[row.result===1?0:1]+'の勝利'])];
+function roundEvents(row,labels){
+  return [...row.events,...(row.result===null?[]:[row.result===0?'引き分け':labels[row.result===1?0:1]+'の勝利'])];
 }
-$('openLog').onclick=()=>{
-  const last=logRounds.at(-1);
+let displayedLog;
+$('openLog').onclick=()=>showMatchLog(logRounds,names);
+function showMatchLog(rounds,labels){
+  const last=rounds.at(-1);
   if(!last)return;
-  $('matchLogStatus').textContent=names.join(' × ')+' ／ '+last.round+'戦';
+  displayedLog={rounds:rounds.slice(),labels:labels.slice()};
+  $('matchLogStatus').textContent=labels.join(' × ')+' ／ '+last.round+'戦';
   $('copyStatus').textContent='';
   $('copyFallback').hidden=true;
   $('matchLogTable').innerHTML='<table><thead><tr><th>戦</th>'+
-    names.map(name=>'<th>'+escapeHTML(name)+'</th>').join('')+
-    '<th>発動・結果</th></tr></thead><tbody>'+logRounds.map(row=>
+    labels.map(name=>'<th>'+escapeHTML(name)+'</th>').join('')+
+    '<th>発動・結果</th></tr></thead><tbody>'+rounds.map(row=>
       '<tr><th>'+row.round+'</th>'+row.names.map((name,i)=>
         '<td><b>'+escapeHTML(name)+'</b><br>HP '+logNumber(row.before[i])+' → '+logNumber(row.after[i])+
         '<br><small>残り '+row.remaining[i]+'人</small></td>').join('')+
-      '<td>'+roundEvents(row).map(escapeHTML).join('<br>')+'</td></tr>'
+      '<td>'+roundEvents(row,labels).map(escapeHTML).join('<br>')+'</td></tr>'
     ).join('')+'</tbody></table>';
   $('matchLog').showModal();
 };
 $('copyLog').onclick=async()=>{
-  const copy=[names.join(' × '),...logRounds.map(row=>[
+  const {rounds,labels}=displayedLog;
+  const copy=[labels.join(' × '),...rounds.map(row=>[
     '第'+row.round+'戦',
-    ...row.names.map((name,i)=>names[i]+' '+name+' HP '+logNumber(row.before[i])+' → '+logNumber(row.after[i])+'（残り'+row.remaining[i]+'人）'),
-    ...roundEvents(row)
+    ...row.names.map((name,i)=>labels[i]+' '+name+' HP '+logNumber(row.before[i])+' → '+logNumber(row.after[i])+'（残り'+row.remaining[i]+'人）'),
+    ...roundEvents(row,labels)
   ].join(' ／ '))].join('\n');
   try{
     await navigator.clipboard.writeText(copy);
@@ -223,3 +230,72 @@ roster=function(side){
   updateItemCards[side](true);
 };
 roster(0);roster(1);reset();heat();updateCondition();
+
+function compareReplay(own,enemy,settings,random){
+  const base=finish(own,enemy,settings);
+  const margin=b=>remaining(b.sides[0])-remaining(b.sides[1]);
+  const better=(a,b)=>outcome(a)>outcome(b)||(outcome(a)===outcome(b)&&margin(a)>margin(b));
+  const best=[null,null,null];
+  const cards=own.map(({item,extra})=>({item,extra}));
+  let wins=0;
+  for(let i=0;i<240;i++){
+    const changed=i%own.length;
+    const alternatives=Object.keys(itemNames).filter(item=>item!==own[changed].item);
+    const replacement=alternatives[Math.floor(i/own.length)%alternatives.length];
+    const variants=[
+      arrange(own,'random',random),
+      arrange(cards,'random',random).map((card,j)=>({...own[j],...card})),
+      own.map((u,j)=>j===changed?{...u,item:replacement}:u)
+    ];
+    variants.forEach((units,j)=>{
+      const fight=finish(units,enemy,settings);
+      if(j===0&&outcome(fight)===1)wins++;
+      if(!best[j]||better(fight,best[j].fight))best[j]={units,fight};
+    });
+  }
+  return {base,best,wins};
+}
+
+$('reviewReplay').onclick=()=>{
+  const output=$('replayResults');
+  output.replaceChildren();
+  try{
+    validRosters();
+    if(teams.some(t=>!t.length))throw Error('両軍に名士を入力してください。');
+    const [own,enemy]=teams.map(side=>side.map(u=>({...u})));
+    const settings=rules(),labels=names.slice();
+    const {base,best,wins}=compareReplay(own,enemy,settings,rng(seed()));
+    const result=fight=>outcome(fight)===0?'引き分け':labels[outcome(fight)===1?0:1]+'の勝利';
+    function add(title,entry){
+      const {units,fight}=entry;
+      const card=document.createElement('article');
+      card.className='workflow-card';
+      const h=document.createElement('h3');h.textContent=title;
+      const description=document.createElement('p');
+      description.textContent=result(fight)+' ／ 残り '+fight.sides.map((s,i)=>labels[i]+' '+remaining(s)+'人').join('・');
+      const button=document.createElement('button');button.type='button';button.textContent='戦闘ログを見る';
+      button.onclick=()=>{
+        const rounds=[],battle=createBattle(units,enemy,settings);
+        while(outcome(battle)===null)rounds.push(matchRound(step(battle,true),battle));
+        showMatchLog(rounds,labels);
+      };
+      card.append(h,description,button);
+      if(units!==own){
+        const formation=document.createElement('details');
+        formation.innerHTML='<summary>この案の出陣順とアイテム</summary><ol>'+units.map(u=>
+          '<li>'+escapeHTML(u.name||'#'+u.id)+' ／ '+itemNames[u.item]+(u.item==='summon'?'（追加 '+fmt(u.extra)+'億）':'')+'</li>'
+        ).join('')+'</ol>';
+        card.append(formation);
+      }
+      output.append(card);
+    }
+    add('元の編成', {units:own,fight:base});
+    const hint=document.createElement('p');
+    hint.textContent='順番だけ変えた240案のうち、'+wins+'案で自分側が勝利。'+
+      (outcome(base)!==1&&best.some(entry=>outcome(entry.fight)===1)
+        ?'同じ相手に勝てる変更案が見つかりました。下の勝利案で、誰の順番やアイテムが変わったか確認できます。'
+        :outcome(base)===1?'元の編成で勝利。候補案の残り人数と戦闘ログを見比べられます。':'今回試した範囲では、勝利に変わる案は見つかりませんでした。');
+    output.append(hint);
+    ['出陣順だけ変更','アイテムを持つ名士を入れ替え（種類別の個数は同じ）','アイテム1人分を変更（個数も変わる）'].forEach((title,i)=>add(title,best[i]));
+  }catch(error){output.textContent=error.message;}
+};

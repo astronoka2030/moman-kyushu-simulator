@@ -6,13 +6,6 @@
 <nav aria-label="手順"><a href="#alliances">① 同盟情報</a><a href="#lineups">② メンバー実力</a><a href="#itemCounts">③ アイテム人数</a><a href="#analysis">④ シミュレーション</a></nav>
 <section id="alliances"><h2>① 同盟情報と戦力推定</h2><div id="allianceCards"></div><small>推定はNoNameの観測例を参考に、1〜3番手が混ざる想定で繁栄度×2.63％。軍心・アイテム・追加名士は含みません。</small></section>
 <section id="lineups"><div class="help-heading"><h2>② メンバー実力・編成編集</h2><button type="button" class="help-button" data-help="lineups" aria-label="編成編集の説明" aria-haspopup="dialog">？</button></div>
-<details id="csvPane"><summary>編成CSVを読み込む</summary>
-<p><a href="./lineup-template.csv" download>CSVひな形</a> ／ <a href="./denneko-20261203.csv" download>今回の電猫28人のCSV</a></p>
-<p><small>1行に名士1人。実力はアイテム・軍心をかける前の値を億単位で入力します。神兵降臨の追加名士は同じ行の「追加実力（億）」へ。</small></p>
-<div class="actions"><label>反映先<select id="csvSide"><option value="1">対戦相手</option><option value="0">NoName</option></select></label><label>CSVファイル<input id="csvFile" type="file" accept=".csv,text/csv"></label></div>
-<p id="csvStatus" role="status"></p><div id="csvReview" class="scroll"></div>
-<button id="csvApply" type="button" disabled>選んだ側の編成を置き換える</button>
-</details>
 <details id="importPane"><summary>スクショから実力を取り込む</summary>
 <p>出陣画面のスクショをまとめて選び、画像ごとに最初に見える出陣番号と、青い印を含む枠数を入力してください。最上段左の「実力の数字」の中央をタップすると読み取ります。前の画像と重なる場合も、ゲームに表示された番号を入力してください。青い印の枠は神兵降臨の追加名士として直前の番号にまとめます。読み取り後に「青い印の枠を確認・修正」で調整できます。アイテムも候補が入るので、切り抜き画像と見比べて確認してください。</p>
 <div class="actions"><label>反映先<select id="importSide"><option value="0">NoName</option><option value="1">対戦相手</option></select></label><label>スクショを選択<input id="importFiles" type="file" accept="image/*" multiple></label></div>
@@ -21,7 +14,7 @@
 <div class="actions"><button id="saveLineups">この端末に編成を保存</button></div><p id="saveStatus" role="status"></p>
 <details id="lineup0"><summary>NoNameの出陣編成</summary><div id="team0"></div></details>
 <details id="lineup1"><summary><span data-opponent>電猫</span>の出陣編成</summary><div id="team1"></div></details>
-<details><summary>ルール設定</summary><p>現在HP同士を相殺し、勝者は残存HPを持ち越します。アイテムは名士の初戦に発動します。</p><div id="rules"></div><small>相手の最後の名士を倒した時点で決着。相打ちで同時に残存0人の場合は引き分け。軍心は追加名士にも適用。背水の陣は4倍、陽動作戦は相手の現在HPを30％減少、破竹の勢いは1.6倍です。</small></details></section>
+<details><summary>ルール設定</summary><p>現在HP同士を相殺し、勝者は残存HPを持ち越します。アイテムは名士の初戦に発動します。</p><div id="rules"></div><small>相手の最後の名士を倒した時点で決着。相打ちで同時に残存0人の場合は引き分け。神兵降臨の追加名士は使用者の直後に出陣し、軍心も適用されます。背水の陣は4倍、陽動作戦は相手の現在HPを30％減少、破竹の勢いは1.6倍です。</small></details></section>
 <section id="itemCounts"><h2>③ アイテムを人数で割り当て</h2><p>現在の編成人数に合わせて指定します。空いた枠は「なし」。神兵降臨の追加実力は一括指定できます。</p><div id="itemCards"></div></section>
 <section id="analysis"><div class="help-heading"><h2>④ シミュレーション</h2><button type="button" class="help-button" data-help="compare" aria-label="勝率比較の説明" aria-haspopup="dialog">？</button></div>
 <p class="quick-start"><strong>①〜③の編成を確認したら試行</strong><br>現在の割り当てを比べるときは「現在の編成を試す」。</p>
@@ -43,9 +36,27 @@
 <div id="matchLogTable" class="scroll"></div>
 </dialog>
 <section id="heatPane"><div class="help-heading"><h2>戦力別アイテム効果</h2><button type="button" class="help-button" data-help="heat" aria-label="戦力別アイテム効果の説明" aria-haspopup="dialog">？</button></div><p><small>初戦後の残存実力差がアイテムなしから何億変わるか。プラスはNoNameに有利です。</small></p><div id="heatFields"></div><button id="heatButton">更新</button><div id="heat" class="scroll"></div></section>
+<details id="csvPane"><summary>リプレイを振り返る・もしもの編成を試す</summary>
+<ol>
+<li>対戦のリプレイ動画と <a href="./lineup-template.csv" download>CSVひな形</a> をGeminiに添付し、同じ形式で出陣編成を解析してもらいます。</li>
+<li>自分側と相手側を別々のCSVにし、下で反映先を選んで1つずつ読み込みます。軍心などは②の「ルール設定」で実戦に合わせます。</li>
+<li>「振り返りと編成案を計算」で、元の編成の戦闘ログと、順番やアイテムを変えた場合の結果を確認できます。</li>
+</ol>
+<details><summary>Geminiに渡す指示文</summary>
+<p>添付の対戦リプレイを解析し、ひな形と同じ5列で自分側・相手側のUTF-8 CSVを別々に作ってください。出陣順は1から、本体の名士1人につき1行。実力は軍心・アイテム適用前の値を億単位、小数4桁以内で記入してください（2247万は0.2247）。アイテム名は「なし」「背水の陣」「陽動作戦」「破竹の勢い」「神兵降臨」のいずれか。神兵降臨の追加名士は、使用者と同じ行の「追加実力（億）」へ。他の行は追加実力を空欄に。読み取れない値は推測せず、確認箇所と動画の時刻をCSVの外に書いてください。</p>
+</details>
+<p><small>読み込む前に不明な数値やアイテムを確認してください。戦闘ログは入力した編成からシミュレーターが再計算した記録です。</small></p>
+<div class="actions"><label>反映先<select id="csvSide"><option value="1">対戦相手</option><option value="0">NoName</option></select></label><label>CSVファイル<input id="csvFile" type="file" accept=".csv,text/csv"></label></div>
+<p id="csvStatus" role="status"></p><div id="csvReview" class="scroll"></div>
+<button id="csvApply" type="button" disabled>選んだ側の編成を置き換える</button>
+<hr>
+<p>現在の両軍の出陣表を使います。相手を固定し、自分側だけ変えて比較します。</p>
+<button id="reviewReplay" type="button">振り返りと編成案を計算</button>
+<div id="replayResults" aria-live="polite"></div>
+</details>
 <dialog id="helpDialog" aria-labelledby="helpTitle" aria-describedby="helpBody">
   <h2 id="helpTitle"></h2>
   <p id="helpBody"></p>
   <form method="dialog"><button autofocus>閉じる</button></form>
 </dialog>
-<script src="./ocr.js?v=12" defer></script><script src="./app.js?v=15" defer></script><script src="./prosperity.js?v=15" defer></script><script src="./workflow.js?v=15" defer></script></html>
+<script src="./ocr.js?v=12" defer></script><script src="./app.js?v=16" defer></script><script src="./prosperity.js?v=15" defer></script><script src="./workflow.js?v=17" defer></script></html>
