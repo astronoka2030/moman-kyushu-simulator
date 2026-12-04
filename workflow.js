@@ -139,9 +139,11 @@ function storeProfiles(){
 
 function mountAlliance(side){
   const preset={...profileDefaults[side],...savedProfiles[side]};
-  const card=document.createElement('article');
+  const card=document.createElement('details');
+  card.open=true;
+  const destination=side?'対戦相手':'自分の同盟';
   card.className='workflow-card';
-  card.innerHTML=`<h3>${side?'相手同盟':'自分の同盟'}</h3>
+  card.innerHTML=`<summary>${side?'相手同盟':'自分の同盟'}</summary>
     <div class="workflow-fields"><label>同盟名<input data-field="name" maxlength="32"></label>
     <label>出陣想定人数<input data-field="count" type="number" min="1" max="100"></label>
     <label>合計繁栄度（億）<input data-field="total" type="number" min="0.01" step="any"></label></div>
@@ -150,7 +152,8 @@ function mountAlliance(side){
     <label>個別繁栄度（億）<textarea data-field="members" rows="5" placeholder="1273.37&#10;1482.09"></textarea></label>
     <label>同盟名簿のスクショ（最大6枚）<input type="file" data-field="photos" accept="image/*" multiple></label>
     <p data-field="photo-status" role="status"></p><div data-field="photo-rows"></div></details>
-    <p data-field="estimate" aria-live="polite"></p><button type="button" data-field="apply">推定編成を反映</button>
+    <p data-field="estimate" aria-live="polite"></p><p><small>②「出陣編成を整えてみる」の${destination}の出陣編成を、推定した編成に置き換えます。</small></p>
+    <button type="button" data-field="apply">推定編成を反映</button>
     <p data-field="status" role="status"></p>`;
   $('allianceCards').append(card);
   const field=key=>card.querySelector('[data-field="'+key+'"]');
@@ -189,7 +192,13 @@ function mountAlliance(side){
     }else showOwnName(name);
     $('mode').value='fixed';
     roster(side);reset();resetReplayBattle();updateCondition();storeProfiles();saveLineups();
-    field('status').textContent=name+'の推定編成を②に反映しました。④ではこの編成を使います。';
+    const lineup=$('lineup'+side);
+    const link=document.createElement('a');
+    link.href='#'+lineup.id;
+    link.textContent='② '+destination+'の出陣編成を見る';
+    link.onclick=()=>openFold(lineup);
+    field('status').textContent='推定編成を反映しました。④の試行もこの編成を使います。';
+    field('status').append(document.createElement('br'),link);
   };
   mountProsperityPhotos(field('photos'),field('photo-rows'),field('photo-status'),values=>{
     profile.members.value=values.join('\n');

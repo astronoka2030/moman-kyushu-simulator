@@ -69,3 +69,11 @@ details[open] > summary{margin-bottom:12px;border-radius:12px 12px 0 0}
 .fold-footer button::after{content:'⌃';margin-inline-start:.55em}
 .fold-footer button:hover,.roster-position:hover{text-decoration:underline}
 .roster-position{text-decoration:underline;text-underline-offset:.2em}
+
+.fold-footer{padding:0}
+.fold-footer button{
+  width:100%;max-width:none;padding:8px 12px;text-align:right;
+  border-radius:0 0 12px 12px;cursor:pointer;
+}
+.fold-footer button:hover,.fold-footer button:focus-visible{background:#2b4648}
+.fold-footer button:focus-visible{outline:2px solid #b9e9db;outline-offset:-3px}
