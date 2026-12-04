@@ -1,23 +1,11 @@
 <!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>九州制覇 編成シミュレーター</title>
-<link rel="stylesheet" href="./style.css?v=11">
+<link rel="stylesheet" href="./style.css?v=15">
 <h1>九州制覇 編成シミュレーター</h1>
-<p>NoName（1.86兆・在籍36人） × <span data-opponent>電猫</span></p>
+<p><span data-own>NoName</span> × <span data-opponent>電猫</span></p>
 
-<nav aria-label="画面内メニュー"><a href="#analysis">勝率比較</a><a href="#battlePane">対戦</a><a href="#lineups">編成編集</a><a href="#heatPane">効果表</a></nav>
-<section id="analysis"><div class="help-heading"><h2>編成案の勝率比較</h2><button type="button" class="help-button" data-help="compare" aria-label="勝率比較の説明" aria-haspopup="dialog">？</button></div>
-<p class="quick-start"><strong>まずは「各案を1万回試す」</strong><br>結果に出た編成を使いたいときは、そのカードの「適用」を押します。</p>
-<p class="condition" id="condition"></p>
-<div class="actions"><button id="compare">各案を1万回試す</button><span class="help-group"><button id="optimize">有利な編成を探索</button><button type="button" class="help-button" data-help="optimize" aria-label="編成探索の説明" aria-haspopup="dialog">？</button></span><button id="cancel" disabled>中止</button></div>
-<p id="status" role="status">比較すると、勝数と推定勝率がここに表示されます。</p>
-<progress id="trialProgress" aria-label="試行の進み具合" max="10000" value="0" hidden></progress>
-<div id="results"></div>
-<details id="scenarioSettings"><summary>対戦相手・試行条件を変更</summary>
-<p><small>420億・34人と追加名士5億は仮の数値です。相手の実力が分かれば入力してください。</small></p>
-<div id="enemyFields"></div><details class="advanced"><summary>詳しい試行設定</summary><div id="analysisFields"></div></details><button id="generate">仮想編成を対戦画面にも反映</button>
-<p id="generationStatus" role="status"></p>
-</details></section>
-<section id="battlePane"><div class="help-heading"><h2>対戦</h2><button type="button" class="help-button" data-help="battle" aria-label="対戦の説明" aria-haspopup="dialog">？</button></div><div id="arena" class="arena"></div><p id="battleStatus" role="status"></p><div class="actions"><button id="next">1戦進める</button><button id="auto">自動対戦</button><button id="reset">リセット</button></div><ol id="log"></ol></section>
-<section id="lineups"><div class="help-heading"><h2>編成編集</h2><button type="button" class="help-button" data-help="lineups" aria-label="編成編集の説明" aria-haspopup="dialog">？</button></div>
+<nav aria-label="手順"><a href="#alliances">① 同盟情報</a><a href="#lineups">② メンバー実力</a><a href="#itemCounts">③ アイテム人数</a><a href="#analysis">④ シミュレーション</a></nav>
+<section id="alliances"><h2>① 同盟情報と戦力推定</h2><div id="allianceCards"></div><small>推定はNoNameの観測例を参考に、1〜3番手が混ざる想定で繁栄度×2.63％。軍心・アイテム・追加名士は含みません。</small></section>
+<section id="lineups"><div class="help-heading"><h2>② メンバー実力・編成編集</h2><button type="button" class="help-button" data-help="lineups" aria-label="編成編集の説明" aria-haspopup="dialog">？</button></div>
 <details id="csvPane"><summary>編成CSVを読み込む</summary>
 <p><a href="./lineup-template.csv" download>CSVひな形</a> ／ <a href="./denneko-20261203.csv" download>今回の電猫28人のCSV</a></p>
 <p><small>1行に名士1人。実力はアイテム・軍心をかける前の値を億単位で入力します。神兵降臨の追加名士は同じ行の「追加実力（億）」へ。</small></p>
@@ -31,13 +19,33 @@
 <div id="importImages"></div><p id="importStatus" role="status"></p><div id="importReview"></div>
 </details>
 <div class="actions"><button id="saveLineups">この端末に編成を保存</button></div><p id="saveStatus" role="status"></p>
-<details id="lineup0"><summary>NoNameの出陣編成</summary><p><small>スクショの35人を出陣順どおりに反映。アイテムは種類を確認できていないため初期設定では未装備です。</small></p><div id="team0"></div></details>
+<details id="lineup0"><summary>NoNameの出陣編成</summary><div id="team0"></div></details>
 <details id="lineup1"><summary><span data-opponent>電猫</span>の出陣編成</summary><div id="team1"></div></details>
 <details><summary>ルール設定</summary><p>現在HP同士を相殺し、勝者は残存HPを持ち越します。アイテムは名士の初戦に発動します。</p><div id="rules"></div><small>相手の最後の名士を倒した時点で決着。相打ちで同時に残存0人の場合は引き分け。軍心は追加名士にも適用。背水の陣は4倍、陽動作戦は相手の現在HPを30％減少、破竹の勢いは1.6倍です。</small></details></section>
+<section id="itemCounts"><h2>③ アイテムを人数で割り当て</h2><p>現在の編成人数に合わせて指定します。空いた枠は「なし」。神兵降臨の追加実力は一括指定できます。</p><div id="itemCards"></div></section>
+<section id="analysis"><div class="help-heading"><h2>④ シミュレーション</h2><button type="button" class="help-button" data-help="compare" aria-label="勝率比較の説明" aria-haspopup="dialog">？</button></div>
+<p class="quick-start"><strong>①〜③の編成を確認したら試行</strong><br>現在の割り当てを比べるときは「現在の編成を試す」。</p>
+<p class="condition" id="condition"></p>
+<div class="actions"><button id="currentOnly">現在の編成を試す</button><button id="compare">各案を1万回試す</button><span class="help-group"><button id="optimize">有利な編成を探索</button><button type="button" class="help-button" data-help="optimize" aria-label="編成探索の説明" aria-haspopup="dialog">？</button></span><button id="cancel" disabled>中止</button></div>
+<p id="status" role="status">比較すると、勝数と推定勝率がここに表示されます。</p>
+<progress id="trialProgress" aria-label="試行の進み具合" max="10000" value="0" hidden></progress>
+<div id="results"></div>
+<details id="scenarioSettings"><summary>対戦相手・試行条件を変更</summary>
+<p><small>420億・34人と追加名士5億は仮の数値です。相手の実力が分かれば入力してください。</small></p>
+<div id="enemyFields"></div><details class="advanced"><summary>詳しい試行設定</summary><div id="analysisFields"></div></details><button id="generate">仮想編成を対戦画面にも反映</button>
+<p id="generationStatus" role="status"></p>
+</details></section>
+<section id="battlePane"><div class="help-heading"><h2>対戦</h2><button type="button" class="help-button" data-help="battle" aria-label="対戦の説明" aria-haspopup="dialog">？</button></div><div id="arena" class="arena"></div><p id="battleStatus" role="status"></p><div class="actions"><button id="next">1戦進める</button><button id="auto">自動対戦</button><button id="reset">リセット</button></div><p id="logSummary">戦闘ログはまだありません。</p><button id="openLog" disabled>戦闘ログの詳細を見る</button></section>
+<dialog id="matchLog" aria-labelledby="matchLogTitle">
+<h2 id="matchLogTitle">戦闘ログ</h2><p id="matchLogStatus"></p>
+<div class="actions"><button id="copyLog">ログをコピー</button><form method="dialog"><button>閉じる</button></form></div>
+<p id="copyStatus" role="status"></p><textarea id="copyFallback" readonly hidden aria-label="コピー用ログ"></textarea>
+<div id="matchLogTable" class="scroll"></div>
+</dialog>
 <section id="heatPane"><div class="help-heading"><h2>戦力別アイテム効果</h2><button type="button" class="help-button" data-help="heat" aria-label="戦力別アイテム効果の説明" aria-haspopup="dialog">？</button></div><p><small>初戦後の残存実力差がアイテムなしから何億変わるか。プラスはNoNameに有利です。</small></p><div id="heatFields"></div><button id="heatButton">更新</button><div id="heat" class="scroll"></div></section>
 <dialog id="helpDialog" aria-labelledby="helpTitle" aria-describedby="helpBody">
   <h2 id="helpTitle"></h2>
   <p id="helpBody"></p>
   <form method="dialog"><button autofocus>閉じる</button></form>
 </dialog>
-<script src="./ocr.js?v=12" defer></script><script src="./app.js?v=14" defer></script></html>
+<script src="./ocr.js?v=12" defer></script><script src="./app.js?v=15" defer></script><script src="./prosperity.js?v=15" defer></script><script src="./workflow.js?v=15" defer></script></html>

@@ -36,3 +36,18 @@ nav{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0}nav a{color:#f4f0e5;backgr
 .summon-grid input[type=checkbox]{width:22px;height:22px;min-height:0;margin:4px 0}
 
 button.help-button{width:28px;min-width:28px;min-height:28px;padding:0;font-size:13px;line-height:1;border-radius:50%}
+
+#allianceCards,#itemCards{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))}
+.workflow-card{min-width:0;border:1px solid #4a6562;border-radius:12px;padding:12px}
+.workflow-card h3{margin:4px 0 10px;font-size:17px}
+.workflow-fields{display:flex;flex-wrap:wrap;gap:8px}
+.workflow-fields label{margin:0}
+.workflow-fields input{max-width:100%;width:130px}
+.workflow-card textarea,#copyFallback{width:100%;max-width:100%;font:inherit;background:#142224;color:#eee;padding:8px}
+.workflow-card [data-field=estimate]{font-weight:700;color:#95e1c9}
+.prosperity-review canvas{width:134px;height:auto;display:block}
+#matchLog{width:min(820px,calc(100% - 24px));max-height:calc(100% - 24px);overflow:auto;background:#182527;color:#f4f0e5;border:1px solid #536966;border-radius:13px;padding:14px}
+#matchLog::backdrop{background:#000a}
+#matchLogTable{max-height:60vh}
+#matchLogTable td{white-space:normal;min-width:105px;vertical-align:top}
+#openLog:disabled{opacity:.6}

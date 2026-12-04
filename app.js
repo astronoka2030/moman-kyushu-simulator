@@ -1,6 +1,5 @@
 'use strict';
 const initial = [2.70, 3.69, 4.13, 4.21, 4.25, 4.40, 4.97, 5.87, 5.91, 5.94, 6.13, 6.54, 6.75, 6.92, 6.97, 7.20, 9.34, 9.76, 10.49, 10.65, 11.35, 11.99, 12.35, 12.41, 12.76, 12.80, 13.13, 14.87, 16.02, 16.16, 21.52, 23.16, 27.93, 41.32, 5.08];
-const reportedNoNamePower = 379.81;
 const defaults = {morale:'none', moralePct:10, cap:5, summon:'next'};
 const itemEffects = {last:4, decoy:30, boost:1.6};
 const itemNames = {none:'なし',summon:'神兵降臨',decoy:'陽動作戦',boost:'破竹の勢い',last:'背水の陣'};
@@ -58,7 +57,7 @@ function generate(cfg, random) {
 }
 function fighter(unit, factor) {
   const base=unit.power*factor;
-  return {id:unit.id,item:unit.item,extra:unit.extra,hp:base,base,streak:0,entered:false};
+  return {id:unit.id,name:unit.name,item:unit.item,extra:unit.extra,hp:base,base,streak:0,entered:false};
 }
 function createBattle(a,b,rules) {
   const sides=[a,b].map((units,i)=>{
@@ -124,7 +123,7 @@ function run(a,b,rules) {
 }
 function plans(units,extra) {
   return [
-    {name:'現在のNoName編成',units},
+    {name:'現在の自同盟編成',units},
     {name:'全員神兵降臨',units:applyPolicy(units,'summon',extra)},
     {name:'陽動7人混合',units:applyPolicy(units,'decoy7',extra)},
     {name:'陽動8人混合',units:applyPolicy(units,'decoy8',extra)},
@@ -210,7 +209,7 @@ $('analysisFields').innerHTML=[
   label('乱数シード',input('seed',20261203,-2147483648,4294967295))
 ].join('');
 const ruleFields=[
- ['morale','軍心優勢',{none:'なし',left:'NoName',right:'対戦相手'}],['moralePct','軍心加算（％）',0,100],
+ ['morale','軍心優勢',{none:'なし',left:'自分の同盟',right:'対戦相手'}],['moralePct','軍心加算（％）',0,100],
  ['cap','連勝上限',1,200],
  ['summon','追加名士の順',{next:'使用者の直後',end:'最後尾'}]
 ];
@@ -252,14 +251,14 @@ function stop(){
   clearInterval(timer);timer=null;$('auto').textContent='自動対戦';
 }
 function reset(){
-  stop();battle=null;$('log').replaceChildren();
+  stop();battle=null;clearMatchLog();
   $('next').disabled=$('auto').disabled=false;
   $('battleStatus').textContent='対戦待機中';
   $('arena').innerHTML=teams.map((t,i)=>`<div><b>${escapeHTML(names[i])}</b><br>残存 ${t.length}人</div>`).join('');
 }
 function totalText(i){
   const t=teams[i], s=sum(t);
-  return `${t.length}人 ／ ${fmt(s)}億`+(i?'':` ／ ゲーム表示 ${fmt(reportedNoNamePower)}億 ／ 入力との差 ${fmt(s-reportedNoNamePower)}億`);
+  return `${t.length}人 ／ ${fmt(s)}億`;
 }
 function roster(i){
   const section=$('team'+i), t=teams[i];
@@ -313,11 +312,7 @@ function advance(){
   try{
     if(!battle){validRosters();battle=createBattle(...teams,rules());}
     const event=step(battle,true), result=outcome(battle);
-    if(event){
-      const li=document.createElement('li');
-      li.textContent=`#${event.players[0].id} ${fmt(event.before[0])} × #${event.players[1].id} ${fmt(event.before[1])} → 残HP ${event.players.map(p=>fmt(p.hp)).join(' / ')}億`+(event.events.length?' ／ '+event.events.join('・'):'');
-      $('log').append(li);li.parentNode.scrollTop=li.parentNode.scrollHeight;
-    }
+    if(event)recordMatchRound(event,battle);
     $('arena').innerHTML=battle.sides.map((side,i)=>{
       const p=current(side);
       return `<div class="hit"><b>${escapeHTML(names[i])}</b><br>残存 ${remaining(side)}人${p?`<br>#${p.id} ／ ${p.streak}連勝<br>HP ${fmt(p.hp)}億<progress max="${Math.max(p.base,p.hp)}" value="${p.hp}"></progress>`:''}</div>`;
@@ -339,10 +334,10 @@ function updateCondition(){
 }
 $('scenarioSettings').oninput=e=>{if(e.target.id==='opponent'){setOpponent();reset();}updateCondition();};
 const pause=()=>new Promise(resolve=>setTimeout(resolve,0));
-async function analyze(optimize){
+async function analyze(optimize,currentOnly=false){
   if(job)return;
   job={cancel:false};
-  $('compare').disabled=$('optimize').disabled=true;$('cancel').disabled=false;
+  $('currentOnly').disabled=$('compare').disabled=$('optimize').disabled=true;$('cancel').disabled=false;
   $('results').replaceChildren();
   const progress=$('trialProgress');
   progress.hidden=false;progress.max=10000;progress.value=0;
@@ -350,6 +345,7 @@ async function analyze(optimize){
     validRosters();
     const r=rules(), fixed=value('mode')==='fixed', cfg=fixed?null:config(), key=seed(), extra=num('extra');
     const opponent=teams[1].map(u=>({...u})), candidates=plans(teams[0].map(u=>({...u})),extra);
+    if(currentOnly)candidates.splice(1);
     if(!teams[0].length||fixed&&!opponent.length)throw Error('編成に名士を1人以上追加してください。');
     const generateEnemy=random=>fixed?opponent:generate(cfg,random);
     if(optimize){
@@ -394,7 +390,7 @@ async function analyze(optimize){
     };
     $('status').textContent=fixed?'固定編成で各案を1回判定しました。':`各案10,000試行完了 ／ 仮想 ${names[1]} ${fmt(cfg.total)}億・${cfg.count}人`;
   }catch(error){$('status').textContent=error.message;}
-  finally{if(progress.value<progress.max)progress.hidden=true;job=null;$('compare').disabled=$('optimize').disabled=false;$('cancel').disabled=true;}
+  finally{if(progress.value<progress.max)progress.hidden=true;job=null;$('currentOnly').disabled=$('compare').disabled=$('optimize').disabled=false;$('cancel').disabled=true;}
 }
 $('compare').onclick=()=>analyze(false);
 $('optimize').onclick=()=>analyze(true);
@@ -411,11 +407,11 @@ function heat(){
     }
     const values=axis.map(a=>axis.map(b=>margin(a,b,item)-margin(a,b,'none')));
     const max=Math.max(.01,...values.flat().map(Math.abs));
-    $('heat').innerHTML=`<table><thead><tr><th>NoName ↓ / 相手 →</th>${axis.map(n=>`<th>${n}億</th>`).join('')}</tr></thead><tbody>${values.map((row,i)=>`<tr><th>${axis[i]}億</th>${row.map(n=>`<td style="background:rgba(${n>=0?'38,173,134':'219,91,67'},${.08+.4*Math.abs(n)/max})">${n>EPS?'+':''}${fmt(Math.abs(n)<EPS?0:n)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+    $('heat').innerHTML=`<table><thead><tr><th>自同盟 ↓ / 相手 →</th>${axis.map(n=>`<th>${n}億</th>`).join('')}</tr></thead><tbody>${values.map((row,i)=>`<tr><th>${axis[i]}億</th>${row.map(n=>`<td style="background:rgba(${n>=0?'38,173,134':'219,91,67'},${.08+.4*Math.abs(n)/max})">${n>EPS?'+':''}${fmt(Math.abs(n)<EPS?0:n)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
   }catch(error){$('heat').textContent=error.message;}
 }
 $('heatButton').onclick=$('heatItem').onchange=heat;
-roster(0);roster(1);reset();heat();updateCondition();
+
 
 mountImporter({
   getTeam:i=>teams[i],
