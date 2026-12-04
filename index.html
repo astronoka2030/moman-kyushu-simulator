@@ -1,11 +1,16 @@
 <!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>九州制覇 編成シミュレーター</title>
-<link rel="stylesheet" href="./style.css?v=15">
+<link rel="stylesheet" href="./style.css?v=34">
 <h1>九州制覇 編成シミュレーター</h1>
-<p><span data-own>NoName</span> × <span data-opponent>対戦相手</span></p>
+<details id="resetOptions"><summary>リセット</summary>
+<div class="actions">
+<button type="button" id="resetResults">対戦・比較結果をリセット</button>
+<button type="button" id="restoreSaved">最後に保存した状態に戻す</button>
+<button type="button" id="resetAll">すべて初期状態に戻す</button>
+</div><p id="resetOptionsStatus" role="status"></p></details>
 
 <nav aria-label="手順"><a href="#alliances">① 同盟情報</a><a href="#lineups">② メンバー実力</a><a href="#itemCounts">③ アイテム人数</a><a href="#analysis">④ シミュレーション</a></nav>
-<section id="alliances"><h2>① 同盟の戦力を見積もってみる</h2><div id="allianceCards"></div><small>推定はNoNameの観測例を参考に、1〜3番手が混ざる想定で繁栄度×2.63％。軍心・アイテム・追加名士は含みません。</small></section>
-<section id="lineups"><div class="help-heading"><h2>② 出陣編成を整えてみる</h2><button type="button" class="help-button" data-help="lineups" aria-label="編成編集の説明" aria-haspopup="dialog">？</button></div>
+<details class="main-fold" id="alliances" open><summary>① 同盟の戦力を見積もってみる</summary><div id="allianceCards"></div><small>推定はNoNameの観測例を参考に、1〜3番手が混ざる想定で繁栄度×2.63％。軍心・アイテム・追加名士は含みません。</small></details>
+<details class="main-fold" id="lineups" open><summary>② 出陣編成を整えてみる</summary><div class="help-heading"><button type="button" class="help-button" data-help="lineups" aria-label="編成編集の説明" aria-haspopup="dialog">？</button></div>
 <details id="importPane"><summary>スクショから実力を取り込んでみる</summary>
 <p>出陣画面のスクショをまとめて選び、画像ごとに最初に見える出陣番号と、神兵降臨で追加された名士も含めた枠数を入力してください。最上段左の「実力の数字」の中央をタップすると読み取ります。前の画像と重なる場合も、ゲームに表示された番号を入力してください。神兵降臨で追加された名士（青い印が付いた枠）は、直前の出陣番号にまとめます。読み取り後に「神兵降臨で追加された名士の枠を確認・修正」で調整できます。アイテムも候補が入るので、切り抜き画像と見比べて確認してください。</p>
 <div class="actions"><label>反映先<select id="importSide"><option value="0">NoName</option><option value="1">対戦相手</option></select></label><label>スクショを選択<input id="importFiles" type="file" accept="image/*" multiple></label></div>
@@ -16,9 +21,9 @@
 <details><summary>軍心の優勢側を選んでみる</summary><p>軍心が優勢な側の実力に10％を加算します。</p><div id="rules"></div></details><details><summary>戦闘ルールを見る</summary><p>現在HP同士を相殺し、勝者は残存HPを持ち越します。アイテムは名士の初戦に発動します。</p><small>5連勝で退場。ただし相手の最後の名士を倒した時点で勝利が確定します。相打ちで同時に残存0人の場合は引き分け。神兵降臨の追加名士は使用者の直後に出陣し、軍心も適用されます。背水の陣は4倍、陽動作戦は相手の現在HPを30％減少、破竹の勢いは1.6倍です。</small></details>
 <p><small>手入力で変えた両軍の出陣編成と、軍心・試行条件をこのブラウザーに保存できます。</small></p>
 <div class="actions"><button id="saveLineups">両軍の編成と試行条件を保存</button></div><p id="saveStatus" role="status"></p>
-</section>
-<section id="itemCounts"><h2>③ アイテムを人数で割り当ててみる</h2><p>対戦相手のアイテムを、出陣人数に合わせて指定します。空いた枠は「なし」。神兵降臨の追加実力は一括指定できます。</p><div id="itemCards"></div></section>
-<section id="analysis"><div class="help-heading"><h2>④ 編成を試してみる</h2><button type="button" class="help-button" data-help="compare" aria-label="勝率比較の説明" aria-haspopup="dialog">？</button></div>
+</details>
+<details class="main-fold" id="itemCounts" open><summary>③ アイテムを人数で割り当ててみる</summary><p>対戦相手のアイテムを、出陣人数に合わせて指定します。空いた枠は「なし」。神兵降臨の追加実力は一括指定できます。</p><div id="itemCards"></div></details>
+<details class="main-fold" id="analysis" open><summary>④ 編成を試してみる</summary><div class="help-heading"><button type="button" class="help-button" data-help="compare" aria-label="勝率比較の説明" aria-haspopup="dialog">？</button></div>
 <p class="quick-start"><strong>①〜③の編成を確認したら試行</strong><br>現在の割り当てを比べるときは「現在の編成を試す」。</p>
 <div id="trialMode"></div>
 <p><small>割り当てたアイテムで試すなら「出陣表の相手で1回」。仮想相手で1万回試すときは、相手の出陣表ではなく仮想編成の設定を使います。</small></p>
@@ -31,7 +36,7 @@
 <p><small>420億・34人と追加名士5億は仮の数値です。相手の実力が分かれば入力してください。</small></p>
 <div id="enemyFields"></div><details class="advanced"><summary>試行の細かい条件を調整してみる</summary><div id="analysisFields"></div></details><button id="generate">仮想編成を対戦画面にも反映</button>
 <p id="generationStatus" role="status"></p>
-</details></section>
+</details></details>
 <section id="battlePane"><div class="help-heading"><h2>対戦を1戦ずつ見てみる</h2><button type="button" class="help-button" data-help="battle" aria-label="対戦の説明" aria-haspopup="dialog">？</button></div><p><strong>上の「④ 編成を試してみる」</strong>では、仮想の相手を使って勝率を集計できます。固定編成モードなら、各案の勝敗を一括で確認できます。</p><p><strong>この対戦欄</strong>では、今の出陣表どおりに1試合を進め、HPの減り方やアイテムの発動を戦闘ログで確認できます。戦闘の計算ルールは共通です。</p><div id="arena" class="arena"></div><p id="battleStatus" role="status"></p><div class="actions"><button id="next">1戦進める</button><button id="auto">自動対戦</button><button id="reset">リセット</button></div><p id="logSummary">戦闘ログはまだありません。</p><button id="openLog" disabled>戦闘ログの詳細を見る</button></section>
 <dialog id="matchLog" aria-labelledby="matchLogTitle">
 <h2 id="matchLogTitle">戦闘ログ</h2><p id="matchLogStatus"></p>
@@ -82,4 +87,4 @@
   <p id="helpBody"></p>
   <form method="dialog"><button autofocus>閉じる</button></form>
 </dialog>
-<script src="./ocr.js?v=24" defer></script><script src="./app.js?v=31" defer></script><script src="./prosperity.js?v=33" defer></script><script src="./workflow.js?v=32" defer></script></html>
+<script src="./ocr.js?v=24" defer></script><script src="./app.js?v=34" defer></script><script src="./prosperity.js?v=33" defer></script><script src="./workflow.js?v=34" defer></script></html>

@@ -234,7 +234,7 @@ function mountOpponentItemCard(){
       const link=document.createElement('a');
       link.href='#'+lineup.id;
       link.textContent='対戦相手の割り当て結果を見る';
-      link.onclick=()=>{lineup.open=true;};
+      link.onclick=()=>openFold(lineup);
       const tally=[...itemKeys,'none'].filter(item=>teams[side].some(unit=>unit.item===item))
         .map(item=>itemNames[item]+' '+teams[side].filter(unit=>unit.item===item).length+'人').join('・');
       status.textContent='②「対戦相手の出陣編成」のアイテム欄を更新しました。';
@@ -382,3 +382,67 @@ $('replayAuto').onclick=()=>{
 $('replayReset').onclick=resetReplayBattle;
 $('replayLog').onclick=()=>showMatchLog(replayRounds,replayLabels);
 resetReplayBattle();
+
+function openFold(panel){
+  for(let current=panel;current;current=current.parentElement?.closest('details')){
+    current.open=true;
+  }
+}
+
+for(const panel of document.querySelectorAll('details')){
+  const summary=panel.querySelector(':scope > summary');
+  const footer=document.createElement('div');
+  footer.className='fold-footer';
+  const close=document.createElement('button');
+  close.type='button';
+  close.textContent='この欄をたたむ';
+  close.onclick=()=>{
+    panel.open=false;
+    summary.focus({preventScroll:true});
+    summary.scrollIntoView({block:'nearest'});
+  };
+  footer.append(close);
+  panel.append(footer);
+}
+
+function openLinkedFold(){
+  const target=document.getElementById(location.hash.slice(1));
+  const panel=target?.closest('details');
+  if(panel)openFold(panel);
+}
+window.addEventListener('hashchange',openLinkedFold);
+document.querySelector('nav').addEventListener('click',event=>{
+  const link=event.target.closest('a');
+  const panel=link&&document.getElementById(link.hash.slice(1));
+  if(panel?.matches('details'))openFold(panel);
+});
+openLinkedFold();
+
+$('resetResults').onclick=()=>{
+  if(job){
+    $('resetOptionsStatus').textContent='試行を中止してからリセットしてください。';
+    return;
+  }
+  reset();
+  resetReplayBattle();
+  $('results').replaceChildren();
+  $('trialProgress').hidden=true;
+  $('trialProgress').value=0;
+  $('status').textContent='比較すると、勝数と推定勝率がここに表示されます。';
+  $('resetOptionsStatus').textContent='対戦ログと比較結果をリセットしました。';
+};
+
+$('restoreSaved').onclick=()=>{
+  if(confirm('現在の未保存の変更を破棄して、最後に保存した状態に戻しますか？'))location.reload();
+};
+
+$('resetAll').onclick=()=>{
+  if(!confirm('保存した同盟情報・出陣編成・試行条件を削除し、初期状態に戻しますか？'))return;
+  try{
+    localStorage.removeItem(profileKey);
+    localStorage.removeItem(storageKey);
+    location.reload();
+  }catch{
+    $('resetOptionsStatus').textContent='保存データを削除できませんでした。';
+  }
+};

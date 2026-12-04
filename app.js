@@ -385,7 +385,7 @@ async function analyze(optimize,currentOnly=false){
     $('results').onclick=e=>{
       if(e.target.dataset.plan===undefined||job)return;
       teams[0]=candidates[+e.target.dataset.plan].units.map(u=>({...u}));
-      roster(0);reset();$('lineup0').open=true;$('status').textContent=candidates[+e.target.dataset.plan].name+'をNoNameの表に適用しました。';
+      roster(0);reset();openFold($('lineup'+0));$('status').textContent=candidates[+e.target.dataset.plan].name+'をNoNameの表に適用しました。';
     };
     $('status').textContent=fixed?'固定編成で各案を1回判定しました。':`各案10,000試行完了 ／ 仮想 ${names[1]} ${fmt(cfg.total)}億・${cfg.count}人`;
   }catch(error){$('status').textContent=error.message;}
@@ -417,7 +417,7 @@ mountImporter({
   getTeamName:i=>names[i],
   applyTeam:(i,units)=>{
     teams[i]=units;roster(i);reset();updateCondition();
-    $('lineup'+i).open=true;
+    openFold($('lineup'+i));
   },
   itemOptions:selected=>opts(itemNames,selected),
   unit:makeUnit,
@@ -484,7 +484,7 @@ $('csvApply').onclick=()=>{
   teams[side]=csvDraft.map(unit=>({...unit}));
   if(side===1)$('mode').value='fixed';
   roster(side);reset();updateCondition();
-  $('lineup'+side).open=true;
+  openFold($('lineup'+side));
   csvNeedsApply=false;
   resetReplayBattle();
   $('csvStatus').textContent=names[side]+'の出陣編成に'+teams[side].length+'人を反映しました。下の「自動対戦」でリプレイログを取れます。';

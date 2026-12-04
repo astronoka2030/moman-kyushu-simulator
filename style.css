@@ -51,3 +51,7 @@ button.help-button{width:28px;min-width:28px;min-height:28px;padding:0;font-size
 #matchLogTable{max-height:60vh}
 #matchLogTable td{white-space:normal;min-width:105px;vertical-align:top}
 #openLog:disabled{opacity:.6}
+
+.main-fold > summary{font-size:1.2rem}
+.main-fold[open] > summary{margin-bottom:10px}
+.fold-footer{margin-top:12px}
