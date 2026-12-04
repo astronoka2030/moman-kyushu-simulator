@@ -201,8 +201,9 @@ $('enemyFields').innerHTML=[
   label('アイテム',select('policy',{none:'なし',summon:'全員神兵',boost:'破竹中心',mix:'背水混合',decoy8:'陽動8人混合',sample:'試行ごとに変更'},'none')),
   label('追加名士（億）',input('enemyExtra',5))
 ].join('');
+$('trialMode').innerHTML=label('試し方',select('mode',{virtual:'仮想相手で1万回',fixed:'出陣表の相手で1回'},'virtual'));
+$('mode').onchange=()=>updateCondition();
 $('analysisFields').innerHTML=[
-  label('対戦相手の作り方',select('mode',{virtual:'仮想編成を毎回生成',fixed:'画面の編成を固定'},'virtual')),
   label('候補案の追加名士（億）',input('extra',5)),
   label('乱数シード',input('seed',20261203,-2147483648,4294967295))
 ].join('');
@@ -373,12 +374,12 @@ async function analyze(optimize,currentOnly=false){
       if(i%80===0){progress.value=i+1;$('status').textContent=`対戦 ${fmt(i+1)} / ${fmt(trials)}`;await pause();}
     }
     if(job.cancel){$('status').textContent='中止しました。';return;}
-    const pct=n=>(100*n/trials).toFixed(2)+'%';
+    const resultLabel=counts=>fixed?(counts[2]?'勝利':counts[1]?'引き分け':'敗北'):(100*counts[2]/trials).toFixed(2)+'%';
     const ranked=candidates.map((p,i)=>({p,i,c:counts[i]})).sort((a,b)=>b.c[2]-a.c[2]||b.c[1]-a.c[1]);
     progress.value=trials;
     $('results').innerHTML=ranked.map(({p,i,c})=>`<article class="result">
-      <header><strong>${p.name}</strong><span class="rate">${pct(c[2])}</span></header>
-      <progress aria-label="${p.name}の推定勝率" max="${trials}" value="${c[2]}"></progress>
+      <header><strong>${p.name}</strong><span class="rate">${resultLabel(c)}</span></header>
+      ${fixed?'':`<progress aria-label="${p.name}の推定勝率" max="${trials}" value="${c[2]}"></progress>`}
       <footer><small>${fmt(c[2])}勝・${fmt(c[1])}分・${fmt(c[0])}敗</small><button data-plan="${i}" aria-label="${p.name}をNoNameに適用">適用</button></footer>
     </article>`).join('');
     $('results').onclick=e=>{
@@ -442,7 +443,10 @@ function parseLineupCsv(text){
     const item=Object.keys(itemNames).find(key=>itemNames[key]===itemName);
     const extra=item==='summon'?powerOf(extraText):5;
     if(!/^\d+$/.test(order)||id<1||id>100||units.has(id))throw Error((i+1)+'行目の出陣順が重複、または範囲外です。');
-    if(power===null||!item||extra===null||(item!=='summon'&&extraText))throw Error((i+1)+'行目の実力・アイテム・追加実力を確認してください。');
+    if(power===null)throw Error((i+1)+'行目の実力は億単位の数字で入力してください（小数4桁まで）。');
+    if(!item)throw Error((i+1)+'行目のアイテム名をひな形に合わせてください。未装備なら「なし」と入力してください。');
+    if(extra===null)throw Error((i+1)+'行目の神兵降臨の追加実力を入力してください。');
+    if(item!=='summon'&&extraText)throw Error((i+1)+'行目の追加実力は空欄にしてください（神兵降臨のみ入力）。');
     units.set(id,{...makeUnit(power,id,item,extra),name});
   }
   if(!units.size)throw Error('名士を1人以上入力してください。');
@@ -451,11 +455,12 @@ function parseLineupCsv(text){
   return ordered;
 }
 
-let csvDraft=null,csvReadNumber=0;
+let csvDraft=null,csvReadNumber=0,csvNeedsApply=false;
 $('csvFile').onchange=async event=>{
   const read=++csvReadNumber;
   const file=event.target.files[0];
   csvDraft=null;
+  csvNeedsApply=Boolean(file);
   $('csvApply').disabled=true;
   $('csvReview').replaceChildren();
   $('csvStatus').textContent=file?'確認中…':'';
@@ -480,5 +485,7 @@ $('csvApply').onclick=()=>{
   if(side===1)$('mode').value='fixed';
   roster(side);reset();updateCondition();
   $('lineup'+side).open=true;
-  $('csvStatus').textContent=side===1?'対戦相手に反映し、固定編成モードに切り替えました。':'NoNameに反映しました。';
+  csvNeedsApply=false;
+  resetReplayBattle();
+  $('csvStatus').textContent=names[side]+'の出陣編成に'+teams[side].length+'人を反映しました。下の「自動対戦」でリプレイログを取れます。';
 };

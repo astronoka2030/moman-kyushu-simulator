@@ -308,3 +308,60 @@ $('reviewReplay').onclick=()=>{
     ['出陣順だけ変更','アイテムを持つ名士を入れ替え（種類別の個数は同じ）','アイテム1人分を変更（個数も変わる）'].forEach((title,i)=>add(title,best[i]));
   }catch(error){output.textContent=error.message;}
 };
+
+const replayRounds=[];
+let replayBattle,replayTimer,replayLabels;
+function pauseReplayBattle(){
+  clearInterval(replayTimer);
+  replayTimer=null;
+  $('replayAuto').textContent=replayBattle?'自動対戦を再開':'自動対戦';
+}
+function renderReplayArena(){
+  const sides=replayBattle?.sides;
+  $('replayArena').innerHTML=(replayLabels||names).map((name,i)=>{
+    const fighter=sides&&current(sides[i]);
+    return '<div><b>'+escapeHTML(name)+'</b><br>残存 '+(sides?remaining(sides[i]):teams[i].length)+'人'+
+      (fighter?'<br>'+escapeHTML(fighter.name||'#'+fighter.id)+' ／ '+fighter.streak+'連勝<br>HP '+logNumber(fighter.hp):'')+'</div>';
+  }).join('');
+}
+function resetReplayBattle(){
+  replayBattle=null;
+  replayLabels=null;
+  replayRounds.length=0;
+  pauseReplayBattle();
+  $('replayAuto').disabled=false;
+  $('replayLog').disabled=true;
+  $('replayBattleStatus').textContent='対戦待機中';
+  renderReplayArena();
+}
+function advanceReplayBattle(){
+  const event=step(replayBattle,true);
+  if(event)replayRounds.push(matchRound(event,replayBattle));
+  const result=outcome(replayBattle);
+  renderReplayArena();
+  $('replayLog').disabled=!replayRounds.length;
+  const status='第'+replayBattle.round+'戦';
+  if(result===null){$('replayBattleStatus').textContent=status;return;}
+  pauseReplayBattle();
+  $('replayAuto').textContent='自動対戦';
+  $('replayAuto').disabled=true;
+  $('replayBattleStatus').textContent=status+'で決着 ／ '+(result===0?'引き分け':replayLabels[result===1?0:1]+'の勝利')+'。ログを確認できます。';
+}
+$('replayAuto').onclick=()=>{
+  if(replayTimer){pauseReplayBattle();return;}
+  try{
+    if(csvNeedsApply)throw Error('選んだCSVをまだ反映していません。上の読み込み結果を確認してください。');
+    if(!replayBattle){
+      validRosters();
+      if(teams.some(team=>!team.length))throw Error('両軍の出陣編成を入力してください。');
+      replayLabels=names.slice();
+      replayBattle=createBattle(...teams,rules());
+    }
+    $('replayAuto').textContent='一時停止';
+    replayTimer=setInterval(advanceReplayBattle,520);
+    advanceReplayBattle();
+  }catch(error){$('replayBattleStatus').textContent=error.message;}
+};
+$('replayReset').onclick=resetReplayBattle;
+$('replayLog').onclick=()=>showMatchLog(replayRounds,replayLabels);
+resetReplayBattle();
