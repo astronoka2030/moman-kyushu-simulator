@@ -1,6 +1,8 @@
 'use strict';
 const initial = [2.70, 3.69, 4.13, 4.21, 4.25, 4.40, 4.97, 5.87, 5.91, 5.94, 6.13, 6.54, 6.75, 6.92, 6.97, 7.20, 9.34, 9.76, 10.49, 10.65, 11.35, 11.99, 12.35, 12.41, 12.76, 12.80, 13.13, 14.87, 16.02, 16.16, 21.52, 23.16, 27.93, 41.32, 5.08];
-const defaults = {morale:'none', moralePct:10, cap:5};
+const defaults = {morale:'none'};
+const moraleBonus = 0.10;
+const streakLimit = 5;
 const itemEffects = {last:4, decoy:30, boost:1.6};
 const itemNames = {none:'なし',summon:'神兵降臨',decoy:'陽動作戦',boost:'破竹の勢い',last:'背水の陣'};
 const orderNames = {keep:'現在の順',asc:'昇順',desc:'降順',random:'ランダム',mix:'強弱混合'};
@@ -61,7 +63,7 @@ function fighter(unit, factor) {
 }
 function createBattle(a,b,rules) {
   const sides=[a,b].map((units,i)=>{
-    const factor=rules.morale===(i===0?'left':'right') ? 1+rules.moralePct/100 : 1;
+    const factor=rules.morale===(i===0?'left':'right') ? 1+moraleBonus : 1;
     return {queue:units.map(u=>fighter(u,factor)), index:0, factor};
   });
   return {sides,rules,round:0};
@@ -104,7 +106,7 @@ function step(battle, describe=false) {
   // A knockout of the final opponent ends the match before forced rotation.
   if(outcome(battle)===null){
     players.forEach((p,i)=>{
-      if(p.hp<=EPS || (p.item!=='last' && p.streak<rules.cap)) return;
+      if(p.hp<=EPS || (p.item!=='last' && p.streak<streakLimit)) return;
       sides[i].index++;
       if(events) events.push(label(i)+' #'+p.id+' '+(p.item==='last'?'背水':'連勝上限')+'で退場');
     });
@@ -163,10 +165,8 @@ const helpText={
   extra:['候補案の追加名士','神兵降臨を使うNoNameの候補案で、追加される名士1人分の実力です。手動で編集中の名士は、出陣表から個別に設定できます。'],
   seed:['乱数シード','仮想の練習相手を選ぶための番号です。\n同じ数字なら、同じ条件で同じ相手が出ます。数字を変えると、別の組み合わせになります。\nNoNameの編成を比べるときは、数字をそのままにしておけばOKです。'],
   morale:['軍心優勢','軍心で有利な側を選びます。どちらが有利か分からなければ「なし」で試せます。'],
-  moralePct:['軍心加算','軍心で有利な側の実力を何％増やすかです。10なら、実力10億の名士が11億になります。'],
-  cap:['連勝上限','名士が何連勝したら交代するかです。設定した回数に達すると、HPが残っていても退場します。'],
   battle:['対戦','「1戦進める」は名士同士の対戦を1回だけ進めます。「自動対戦」は決着まで進めます。リセットで対戦とログを初期化できます。'],
-  lineups:['編成編集','「NoNameの出陣編成」を開くと、実力とアイテムを変更できます。↑↓で順番を変更。変更した編成を次回も使いたいなら「この端末に編成を保存」を押します。'],
+  lineups:['編成編集','自分の同盟の出陣編成を開くと、実力とアイテムを変更できます。↑↓で順番を変更。変更した編成を次回も使いたいなら「この端末に編成を保存」を押します。'],
   heat:['戦力別アイテム効果','縦がNoName、横が相手の実力です。例えば＋3なら、アイテムなしの場合より初戦後の実力差がNoNameに3億有利です。']
 };
 const label=(text,field)=>{
@@ -206,12 +206,9 @@ $('analysisFields').innerHTML=[
   label('候補案の追加名士（億）',input('extra',5)),
   label('乱数シード',input('seed',20261203,-2147483648,4294967295))
 ].join('');
-const ruleFields=[
- ['morale','軍心優勢',{none:'なし',left:'自分の同盟',right:'対戦相手'}],['moralePct','軍心加算（％）',0,100],
- ['cap','連勝上限',1,200],
-];
-const rules=()=>Object.fromEntries(ruleFields.map(([id,,spec])=>[id,typeof spec==='object'?value(id):num(id,id==='cap')]));
-$('rules').innerHTML=ruleFields.map(([id,name,spec,max])=>label(name,typeof spec==='object'?select(id,spec,defaults[id]):input(id,defaults[id],spec,max))).join('');
+const rules=()=>({morale:value('morale')});
+$('rules').innerHTML=label('軍心優勢',select('morale',{none:'なし',left:'自分の同盟',right:'対戦相手'},defaults.morale));
+
 function config(){
   const total=num('total'),count=num('count',true);
   if(Math.round(total*100)<count||Math.abs(total*100-Math.round(total*100))>1e-7) throw Error('仮想総実力は小数2桁まで、1人あたり0.01億以上必要です。');
@@ -227,13 +224,17 @@ function setOpponent(){
 }
 let teams=[initial.map((v,i)=>makeUnit(v,i+1)),generate(config(),rng(seed()))];
 let battle,timer,job;
-const savedFields=['opponent','total','count','spread','enemyOrder','policy','enemyExtra','mode','extra','seed',...ruleFields.map(([id])=>id)];
+const savedFields=['opponent','total','count','spread','enemyOrder','policy','enemyExtra','mode','extra','seed','morale'];
 function saveLineups(){
   try{
     validRosters();
     localStorage.setItem(storageKey,JSON.stringify({teams,fields:Object.fromEntries(savedFields.map(id=>[id,value(id)]))}));
     $('saveStatus').textContent='編成と条件をこのブラウザーに保存しました。';
-  }catch(error){$('saveStatus').textContent='保存できませんでした。 '+error.message;}
+    return true;
+  }catch(error){
+    $('saveStatus').textContent='保存できませんでした。 '+error.message;
+    return false;
+  }
 }
 try{
   const saved=JSON.parse(localStorage.getItem(storageKey));
@@ -412,6 +413,7 @@ $('heatButton').onclick=$('heatItem').onchange=heat;
 
 mountImporter({
   getTeam:i=>teams[i],
+  getTeamName:i=>names[i],
   applyTeam:(i,units)=>{
     teams[i]=units;roster(i);reset();updateCondition();
     $('lineup'+i).open=true;

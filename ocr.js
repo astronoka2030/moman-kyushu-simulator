@@ -161,7 +161,7 @@ function mergeBoardPages(pages) {
     if(!Number.isInteger(id)||id<1||id>100)continue;
     for(const row of page.rows){
       const key=row.summon?id-1:id++;
-      if(key<1||key>100)throw Error('最初の出陣番号と青い印の枠を確認してください。');
+      if(key<1||key>100)throw Error('最初の出陣番号と神兵降臨で追加された名士の枠を確認してください。');
       const target=row.summon?summons:values;
       if(!target.has(key))target.set(key,[]);
       target.get(key).push(row);
@@ -170,7 +170,7 @@ function mergeBoardPages(pages) {
   return {values,summons};
 }
 
-function mountImporter({getTeam,applyTeam,itemOptions,unit,save}) {
+function mountImporter({getTeam,getTeamName,applyTeam,itemOptions,unit,save}) {
   const byId=id=>document.getElementById(id);
   const images=byId('importImages'),review=byId('importReview'),status=byId('importStatus');
   const side=byId('importSide');
@@ -192,8 +192,11 @@ function mountImporter({getTeam,applyTeam,itemOptions,unit,save}) {
     sizeLabel.append('確定する出陣人数',size);
     const table=document.createElement('div');table.className='import-result scroll';
     const apply=document.createElement('button');apply.textContent='確認した編成を反映・保存';
-    review.append(sizeLabel,table,apply);
+    const feedback=document.createElement('p');
+    feedback.setAttribute('role','status');
+    review.append(sizeLabel,table,apply,feedback);
     function draw(){
+      feedback.replaceChildren();
       draft=[];
       const count=size.valueAsNumber;
       if(!Number.isInteger(count)||count<last||count>100){
@@ -202,10 +205,10 @@ function mountImporter({getTeam,applyTeam,itemOptions,unit,save}) {
       }
       apply.disabled=false;
       const rows=document.createElement('table');
-      rows.innerHTML='<thead><tr><th>出陣順</th><th>アイテム</th><th>画像</th><th>今回（億）</th><th>前回（億）</th><th>差（億）</th><th>追加名士（億）</th></tr></thead>';
+      rows.innerHTML='<thead><tr><th>出陣順</th><th>アイテム</th><th>画像</th><th>実力（億）</th><th>追加名士（億）</th></tr></thead>';
       const body=rows.createTBody();
       for(let i=0;i<count;i++){
-        const previous=base[i], reads=values.get(i+1)||[];
+        const reads=values.get(i+1)||[];
         const candidates=[...new Set(reads.map(r=>r.value).filter(Boolean).map(Number))];
         const row=body.insertRow();
         row.insertCell().textContent=i+1;
@@ -224,14 +227,6 @@ function mountImporter({getTeam,applyTeam,itemOptions,unit,save}) {
         const powerCell=row.insertCell();
         powerCell.append(power);
         if(candidates.length>1)powerCell.append(' 読取の不一致');
-        row.insertCell().textContent=previous?.power??'—';
-        const delta=row.insertCell();
-        const showDelta=()=>{
-          const diff=previous&&power.validity.valid?Math.round((power.valueAsNumber-previous.power)*100)/100:null;
-          delta.textContent=diff===null?'—':diff>0?'+'+diff:String(diff);
-        };
-        power.oninput=showDelta;
-        showDelta();
         const item=document.createElement('select');
         const additions=summons.get(i+1)||[];
         const itemCandidates=[...new Set(reads.map(r=>r.item).filter(Boolean))];
@@ -264,10 +259,12 @@ function mountImporter({getTeam,applyTeam,itemOptions,unit,save}) {
       }
       table.replaceChildren(rows);
     }
+    table.oninput=()=>feedback.replaceChildren();
     size.onchange=draw;
     draw();
     status.textContent='数字とアイテムを画像と照合してください。空欄や読み取り違いはここで修正できます。';
     apply.onclick=()=>{
+      feedback.replaceChildren();
       const invalid=draft.findIndex(r=>!r.power.validity.valid||!Number.isFinite(r.power.valueAsNumber));
       if(invalid>=0){status.textContent=invalid+1+'番の実力を入力してください。';draft[invalid].power.focus();return;}
       const unknown=draft.findIndex(r=>!r.item.value);
@@ -276,8 +273,15 @@ function mountImporter({getTeam,applyTeam,itemOptions,unit,save}) {
       if(missing>=0){status.textContent=missing+1+'番の追加名士の実力を入力してください。';draft[missing].extra.focus();return;}
       if(!draft.length)return;
       applyTeam(+side.value,draft.map((r,i)=>unit(r.power.valueAsNumber,i+1,r.item.value,r.item.value==='summon'?r.extra.valueAsNumber:5)));
-      save();
-      status.textContent=draft.length+'人の編成を反映しました（アイテム装備 '+draft.filter(r=>r.item.value!=='none').length+'人）。';
+      const saved=save();
+      const target=+side.value;
+      status.textContent='';
+      feedback.textContent=getTeamName(target)+'の出陣編成に'+draft.length+'人を反映しました。'
+        +(saved?'このブラウザーに保存しました。':'このブラウザーには保存できませんでした。');
+      const link=document.createElement('a');
+      link.href='#lineup'+target;
+      link.textContent='反映先の出陣編成を見る';
+      feedback.append(document.createElement('br'),link);
     };
   }
   side.onchange=()=>{if(pages.some(p=>p.rows.length))makeReview();};
@@ -302,9 +306,12 @@ function mountImporter({getTeam,applyTeam,itemOptions,unit,save}) {
         bitmap.close();
         let readPosition;
         const instruction=document.createElement('p');
-        instruction.textContent='画像の一番上・左の実力をタップ。位置を直すときは画像をもう一度タップ。';
+        const instructionTitle=document.createElement('strong');
+        instructionTitle.textContent='【読み取り位置の修正】';
+        instruction.append(instructionTitle,document.createElement('br'),
+          '画像の一番左上にいる名士の実力の数字をタップしてください。その位置を基準に、この画像を読み取り直します。');
         const flags=document.createElement('details');
-        const summary=document.createElement('summary');summary.textContent='青い印の枠を確認・修正';
+        const summary=document.createElement('summary');summary.textContent='神兵降臨で追加された名士の枠を確認・修正';
         const checks=document.createElement('div');checks.className='summon-grid';flags.append(summary,checks);
         const page={first,rows:[]};pages.push(page);
         function scan(){
@@ -329,7 +336,7 @@ function mountImporter({getTeam,applyTeam,itemOptions,unit,save}) {
         };
         first.onchange=()=>{if(page.rows.length)makeReview();};
         count.onchange=()=>{if(page.rows.length)scan();};
-        panel.append(title,label('最初の出陣番号',first),label('写っている枠数（青い印を含む）',count),instruction,canvas,flags);
+        panel.append(title,label('最初の出陣番号',first),label('写っている枠数（追加名士も含む）',count),instruction,canvas,flags);
         images.append(panel);
       }catch{
         if(id!==generation)return;

@@ -114,7 +114,7 @@ const profileDefaults=[
 function showOwnName(name){
   names[0]=name;
   document.querySelectorAll('[data-own]').forEach(el=>{el.textContent=name;});
-  $('lineup0').querySelector('summary').textContent=name+'の出陣編成';
+  $('lineup0').querySelector('summary').textContent=name+'の出陣編成を見てみる';
   $('csvSide').options[1].textContent=name;
   $('importSide').options[0].textContent=name;
 }
@@ -132,7 +132,7 @@ function mountAlliance(side){
     <div class="workflow-fields"><label>同盟名<input data-field="name" maxlength="32"></label>
     <label>出陣想定人数<input data-field="count" type="number" min="1" max="100"></label>
     <label>合計繁栄度（億）<input data-field="total" type="number" min="0.01" step="any"></label></div>
-    <details><summary>個別の繁栄度を入れる（任意）</summary>
+    <details><summary>一人ずつの繁栄度も入れてみる（任意）</summary>
     <p>出陣を想定するメンバーの数値がそろうと、仮想編成の強弱が実態に近づきます。1行1人で、名前を入れる場合は「名前,繁栄度」。</p>
     <label>個別繁栄度（億）<textarea data-field="members" rows="5" placeholder="1273.37&#10;1482.09"></textarea></label>
     <label>同盟名簿のスクショ（最大6枚）<input type="file" data-field="photos" accept="image/*" multiple></label>
@@ -282,7 +282,7 @@ $('reviewReplay').onclick=()=>{
       card.append(h,description,button);
       if(units!==own){
         const formation=document.createElement('details');
-        formation.innerHTML='<summary>この案の出陣順とアイテム</summary><ol>'+units.map(u=>
+        formation.innerHTML='<summary>この案の出陣順とアイテムを見る</summary><ol>'+units.map(u=>
           '<li>'+escapeHTML(u.name||'#'+u.id)+' ／ '+itemNames[u.item]+(u.item==='summon'?'（追加 '+fmt(u.extra)+'億）':'')+'</li>'
         ).join('')+'</ol>';
         card.append(formation);
