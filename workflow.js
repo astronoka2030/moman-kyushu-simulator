@@ -55,14 +55,27 @@ $('copyLog').onclick=async()=>{
     ...row.names.map((name,i)=>labels[i]+' '+name+' HP '+logNumber(row.before[i])+' → '+logNumber(row.after[i])+'（残り'+row.remaining[i]+'人）'),
     ...roundEvents(row,labels)
   ].join(' ／ '))].join('\n');
+  await copyText(copy,'copyStatus','copyFallback','戦闘ログ');
+};
+
+async function copyText(text,statusId,fallbackId,label){
+  const status=$(statusId), field=$(fallbackId);
   try{
-    await navigator.clipboard.writeText(copy);
-    $('copyStatus').textContent='戦闘ログをコピーしました。';
+    await navigator.clipboard.writeText(text);
+    field.hidden=true;
+    status.textContent=label+'をコピーしました。';
   }catch{
-    const field=$('copyFallback');
-    field.hidden=false;field.value=copy;field.focus();field.select();
-    $('copyStatus').textContent='選択したログを端末のメニューからコピーできます。';
+    field.hidden=false;field.value=text;field.focus();field.select();
+    field.setSelectionRange(0,text.length);
+    status.textContent='選択した'+label+'を端末のメニューからコピーできます。';
   }
+}
+
+$('copyGeminiPrompt').onclick=()=>{
+  const text=[...$('geminiPrompt').querySelectorAll('p,li')].map(el=>
+    (el.tagName==='LI'?'・':'')+el.textContent.trim()
+  ).join('\n');
+  return copyText(text,'geminiCopyStatus','geminiCopyFallback','Geminiへの指示文');
 };
 
 function readProsperityEntries(raw){
@@ -108,7 +121,7 @@ let savedProfiles=[];
 try{savedProfiles=JSON.parse(localStorage.getItem(profileKey))||[];}catch{}
 const profiles=[];
 const profileDefaults=[
-  {name:'NoName',count:36,total:18600},{name:'天之川',count:35,total:25877.19}
+  {name:'NoName',count:36,total:18600},{name:'対戦相手',count:35,total:25877.19}
 ];
 
 function showOwnName(name){
@@ -133,7 +146,7 @@ function mountAlliance(side){
     <label>出陣想定人数<input data-field="count" type="number" min="1" max="100"></label>
     <label>合計繁栄度（億）<input data-field="total" type="number" min="0.01" step="any"></label></div>
     <details><summary>一人ずつの繁栄度も入れてみる（任意）</summary>
-    <p>出陣を想定するメンバーの数値がそろうと、仮想編成の強弱が実態に近づきます。1行1人で、名前を入れる場合は「名前,繁栄度」。</p>
+    <p>出陣を想定するメンバーの数値がそろうと、仮想編成の強弱が実態に近づきます。1行1人で、名前を入れる場合は「名前,繁栄度」。個別繁栄度がある場合は、その件数と合計で出陣人数・合計繁栄度を更新します。</p>
     <label>個別繁栄度（億）<textarea data-field="members" rows="5" placeholder="1273.37&#10;1482.09"></textarea></label>
     <label>同盟名簿のスクショ（最大6枚）<input type="file" data-field="photos" accept="image/*" multiple></label>
     <p data-field="photo-status" role="status"></p><div data-field="photo-rows"></div></details>
@@ -146,12 +159,14 @@ function mountAlliance(side){
   for(const key of ['name','count','total','members']) profile[key].value=preset[key]??'';
   function estimate(){
     const entries=readProsperityEntries(profile.members.value);
-    return estimateAlliance(profile.count.valueAsNumber,profile.total.valueAsNumber,entries);
+    const count=entries.length||profile.count.valueAsNumber;
+    const total=entries.length?entries.reduce((sum,row)=>sum+row.amount,0):profile.total.valueAsNumber;
+    return {...estimateAlliance(count,total,entries),count,prosperityTotal:total};
   }
   function draw(){
     try{
       const result=estimate();
-      field('estimate').textContent='推定総実力 約'+fmt(result.total)+'億 ／ '+(result.estimated.length?'個別繁栄度を使用':'同盟の合計繁栄度を使用');
+      field('estimate').textContent='推定総実力 約'+fmt(result.total)+'億 ／ '+result.count+'人 ／ '+(result.estimated.length?'個別繁栄度を使用':'同盟の合計繁栄度を使用');
       field('apply').disabled=false;
     }catch(error){
       field('estimate').textContent=error.message;
@@ -160,7 +175,9 @@ function mountAlliance(side){
   }
   card.oninput=draw;
   field('apply').onclick=()=>{
-    const result=estimate(), count=profile.count.valueAsNumber;
+    const result=estimate(), {count,prosperityTotal}=result;
+    profile.count.value=count;
+    profile.total.value=prosperityTotal;
     const name=profile.name.value.trim()||profileDefaults[side].name;
     const cfg={total:result.total,count,spread:.55,order:'keep',policy:'none',extra:5};
     teams[side]=result.estimated.length
@@ -171,7 +188,7 @@ function mountAlliance(side){
       $('total').value=result.total;$('count').value=count;
     }else showOwnName(name);
     $('mode').value='fixed';
-    roster(side);reset();updateCondition();storeProfiles();saveLineups();
+    roster(side);reset();resetReplayBattle();updateCondition();storeProfiles();saveLineups();
     field('status').textContent=name+'の推定編成を②に反映しました。④ではこの編成を使います。';
   };
   mountProsperityPhotos(field('photos'),field('photo-rows'),field('photo-status'),values=>{
@@ -200,7 +217,7 @@ function mountOpponentItemCard(){
     if(sync){
       for(const key of itemKeys)fields[key].value=teams[side].filter(unit=>unit.item===key).length;
     }
-    card.querySelector('h3').textContent=names[side]+' ／ '+teams[side].length+'人';
+    card.querySelector('h3').textContent='対戦相手 ／ '+teams[side].length+'人';
     const rest=teams[side].length-Object.values(read()).reduce((a,b)=>a+b,0);
     card.querySelector('[data-none]').textContent=Number.isNaN(rest)?'各アイテムの人数を入力':rest<0?'合計が出陣人数を超えています。':'アイテムなし '+rest+'人';
   }
@@ -216,11 +233,11 @@ function mountOpponentItemCard(){
       const lineup=$('lineup'+side);
       const link=document.createElement('a');
       link.href='#'+lineup.id;
-      link.textContent=names[side]+'の割り当て結果を見る';
+      link.textContent='対戦相手の割り当て結果を見る';
       link.onclick=()=>{lineup.open=true;};
       const tally=[...itemKeys,'none'].filter(item=>teams[side].some(unit=>unit.item===item))
         .map(item=>itemNames[item]+' '+teams[side].filter(unit=>unit.item===item).length+'人').join('・');
-      status.textContent='②「'+names[side]+'の出陣編成」のアイテム欄を更新しました。';
+      status.textContent='②「対戦相手の出陣編成」のアイテム欄を更新しました。';
       status.append(document.createElement('br'),tally,document.createElement('br'),link);
       button.textContent='同じ人数でランダム更新';
     }catch(error){status.textContent=error.message;}

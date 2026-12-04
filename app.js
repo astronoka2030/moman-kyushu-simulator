@@ -194,7 +194,7 @@ function num(id,integer=false){
 }
 const enemyOrders={asc:'昇順',desc:'降順',random:'ランダム',mix:'強弱混合'};
 $('enemyFields').innerHTML=[
-  label('同盟名','<input id="opponent" type="text" value="電猫" maxlength="32">'),
+  label('同盟名','<input id="opponent" type="text" placeholder="対戦相手" maxlength="32">'),
   label('仮想総実力（億）',input('total',420)),label('仮想人数',input('count',34,1,100)),
   label('実力のばらつき',select('spread',{0:'均等','0.55':'中',1:'大'},.55)),
   label('出陣順',select('enemyOrder',enemyOrders,'random')),
@@ -216,7 +216,7 @@ function config(){
   return {total,count,spread:+value('spread'),order:value('enemyOrder'),policy:value('policy'),extra:num('enemyExtra')};
 }
 const seed=()=>num('seed',true);
-const names=['NoName','電猫'];
+const names=['NoName','対戦相手'];
 const escapeHTML=text=>String(text).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const storageKey='kyushu-lineups-v5';
 function setOpponent(){

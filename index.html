@@ -1,7 +1,7 @@
 <!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>九州制覇 編成シミュレーター</title>
 <link rel="stylesheet" href="./style.css?v=15">
 <h1>九州制覇 編成シミュレーター</h1>
-<p><span data-own>NoName</span> × <span data-opponent>電猫</span></p>
+<p><span data-own>NoName</span> × <span data-opponent>対戦相手</span></p>
 
 <nav aria-label="手順"><a href="#alliances">① 同盟情報</a><a href="#lineups">② メンバー実力</a><a href="#itemCounts">③ アイテム人数</a><a href="#analysis">④ シミュレーション</a></nav>
 <section id="alliances"><h2>① 同盟の戦力を見積もってみる</h2><div id="allianceCards"></div><small>推定はNoNameの観測例を参考に、1〜3番手が混ざる想定で繁栄度×2.63％。軍心・アイテム・追加名士は含みません。</small></section>
@@ -12,7 +12,7 @@
 <div id="importImages"></div><p id="importStatus" role="status"></p><div id="importReview"></div>
 </details>
 <details id="lineup0"><summary>NoNameの出陣編成を見てみる</summary><div id="team0"></div></details>
-<details id="lineup1"><summary><span data-opponent>電猫</span>の出陣編成を見てみる</summary><div id="team1"></div></details>
+<details id="lineup1"><summary>対戦相手の出陣編成を見てみる</summary><div id="team1"></div></details>
 <details><summary>軍心の優勢側を選んでみる</summary><p>軍心が優勢な側の実力に10％を加算します。</p><div id="rules"></div></details><details><summary>戦闘ルールを見る</summary><p>現在HP同士を相殺し、勝者は残存HPを持ち越します。アイテムは名士の初戦に発動します。</p><small>5連勝で退場。ただし相手の最後の名士を倒した時点で勝利が確定します。相打ちで同時に残存0人の場合は引き分け。神兵降臨の追加名士は使用者の直後に出陣し、軍心も適用されます。背水の陣は4倍、陽動作戦は相手の現在HPを30％減少、破竹の勢いは1.6倍です。</small></details>
 <p><small>手入力で変えた両軍の出陣編成と、軍心・試行条件をこのブラウザーに保存できます。</small></p>
 <div class="actions"><button id="saveLineups">両軍の編成と試行条件を保存</button></div><p id="saveStatus" role="status"></p>
@@ -46,7 +46,11 @@
 <li>自分側と相手側を別々のCSVにし、下で反映先を選んで1つずつ読み込みます。軍心の優勢側は②の「軍心の優勢側を選んでみる」で実戦に合わせます。</li>
 <li>「振り返りと編成案を計算」で、元の編成の戦闘ログと、順番やアイテムを変えた場合の結果を確認できます。</li>
 </ol>
+<div class="actions"><button id="copyGeminiPrompt" type="button">Geminiへの指示文をコピー</button></div>
+<p id="geminiCopyStatus" role="status"></p>
+<textarea id="geminiCopyFallback" readonly hidden aria-label="コピー用のGemini指示文"></textarea>
 <details><summary>Geminiに渡す指示文を見る</summary>
+<div id="geminiPrompt">
 <p>添付の対戦リプレイを解析し、ひな形と同じ見出しと5列で、自分側・相手側のUTF-8 CSVを別々に作ってください。ひな形の記入例は実戦データに置き換えてください。</p>
 <ul>
 <li>各軍の出陣順は1から。本体の名士1人につき1行。実力は軍心・アイテム適用前の値を億単位で、小数4桁以内の数字だけで記入（2247万は0.2247）。</li>
@@ -54,6 +58,9 @@
 <li><strong>「神兵降臨」の行は、右端の「追加実力（億）」が必須。</strong> 使用者の退場直後に出る追加名士を追い、その名士の補正前の実力を使用者と同じ行に記入。追加名士の行は作りません。他のアイテムの行は右端を空欄にします。</li>
 <li>出力前に、神兵降臨の行すべてに追加実力が入っているか確認してください。判断できない値は推測せず、側・出陣順・名士名・確認する動画時刻をCSVの外に記載してください。空欄がある場合は、取り込み前の確認が必要です。</li>
 </ul>
+<p>出力は、回答から直接ダウンロードできる2つの .csv ファイルにしてください。ファイル名は自分側を lineup_own.csv、相手側を lineup_opponent.csv とし、添付ファイルまたは個別のダウンロードリンクで渡してください。</p>
+<p>ファイルを生成できない場合はその旨を伝え、それぞれのファイル名を見出しにして、CSV本文だけを別々のコードブロックで出してください。確認が必要な点はファイルやコードブロックの外にまとめてください。</p>
+</div>
 </details>
 <p><small>読み込む前に不明な数値やアイテムを確認してください。戦闘ログは入力した編成からシミュレーターが再計算した記録です。</small></p>
 <div class="actions"><label>反映先<select id="csvSide"><option value="1">対戦相手</option><option value="0">NoName</option></select></label><label>CSVファイル<input id="csvFile" type="file" accept=".csv,text/csv"></label></div>
@@ -75,4 +82,4 @@
   <p id="helpBody"></p>
   <form method="dialog"><button autofocus>閉じる</button></form>
 </dialog>
-<script src="./ocr.js?v=24" defer></script><script src="./app.js?v=29" defer></script><script src="./prosperity.js?v=15" defer></script><script src="./workflow.js?v=29" defer></script></html>
+<script src="./ocr.js?v=24" defer></script><script src="./app.js?v=31" defer></script><script src="./prosperity.js?v=15" defer></script><script src="./workflow.js?v=32" defer></script></html>
