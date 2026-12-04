@@ -392,8 +392,11 @@ $('replayReset').onclick=resetReplayBattle;
 $('replayLog').onclick=()=>showMatchLog(replayRounds,replayLabels);
 resetReplayBattle();
 
+const foldAnimations=new WeakMap();
+
 function openFold(panel){
   for(let current=panel;current;current=current.parentElement?.closest('details')){
+    foldAnimations.get(current)?.animation.cancel();
     current.open=true;
   }
 }
@@ -405,11 +408,39 @@ for(const panel of document.querySelectorAll('details')){
   const close=document.createElement('button');
   close.type='button';
   close.textContent='閉じる';
-  close.onclick=()=>{
-    panel.open=false;
-    summary.focus({preventScroll:true});
-    summary.scrollIntoView({block:'nearest'});
-  };
+  const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
+  function toggleFold(open,fromFooter=false){
+    const start=panel.getBoundingClientRect().height;
+    foldAnimations.get(panel)?.animation.cancel();
+    if(fromFooter){
+      summary.focus({preventScroll:true});
+      summary.scrollIntoView({block:'nearest',behavior:reducedMotion.matches?'auto':'smooth'});
+    }
+    panel.open=open;
+    const end=panel.getBoundingClientRect().height;
+    if(reducedMotion.matches||!panel.animate||start===end)return;
+    // Keep the content visible until the closing animation completes.
+    panel.open=true;
+    const animation=panel.animate(
+      [{height:start+'px',overflow:'clip'},{height:end+'px',overflow:'clip'}],
+      {duration:300,easing:'cubic-bezier(.25,.8,.25,1)'}
+    );
+    foldAnimations.set(panel,{animation,open});
+    animation.onfinish=()=>{
+      foldAnimations.delete(panel);
+      panel.open=open;
+      if(fromFooter)summary.scrollIntoView({block:'nearest'});
+    };
+    animation.oncancel=()=>{
+      if(foldAnimations.get(panel)?.animation===animation)foldAnimations.delete(panel);
+    };
+  }
+  summary.addEventListener('click',event=>{
+    if(event.defaultPrevented)return;
+    event.preventDefault();
+    toggleFold(!(foldAnimations.get(panel)?.open??panel.open));
+  });
+  close.onclick=()=>toggleFold(false,true);
   footer.append(close);
   panel.append(footer);
 }
