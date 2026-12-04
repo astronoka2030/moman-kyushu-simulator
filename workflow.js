@@ -197,7 +197,7 @@ function mountAlliance(side){
     link.href='#'+lineup.id;
     link.textContent='② '+destination+'の出陣編成を見る';
     link.onclick=()=>openFold(lineup);
-    field('status').textContent='推定編成を反映しました。④の試行もこの編成を使います。';
+    field('status').textContent='推定編成を反映しました。③の試行もこの編成を使います。';
     field('status').append(document.createElement('br'),link);
   };
   mountProsperityPhotos(field('photos'),field('photo-rows'),field('photo-status'),values=>{
@@ -238,7 +238,7 @@ function mountOpponentItemCard(){
       if(!teams[side].length)throw Error('先に②の編成を入力してください。');
       teams[side]=randomItems(teams[side],read(),extra.valueAsNumber,Math.random);
       $('mode').value='fixed';
-      roster(side);reset();updateCondition();
+      roster(side);reset();resetReplayBattle();updateCondition();
       const lineup=$('lineup'+side);
       const link=document.createElement('a');
       link.href='#'+lineup.id;
