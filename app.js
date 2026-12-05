@@ -354,6 +354,9 @@ $('auto').onclick=()=>{if(timer){stop();return;}timer=setInterval(advance,520);$
 $('reset').onclick=reset;
 function updateCondition(){
   const fixed=value('mode')==='fixed';
+  $('scenarioHint').textContent=fixed
+    ?'今の試行は②の対戦相手の出陣表を使います。下の条件から出陣表を作り直すには「仮想編成を対戦画面にも反映」を押してください。'
+    :'下の総実力・人数・出陣順・アイテム設定で仮想相手を作ります。';
   $('compare').textContent=fixed?'固定編成で各案を対戦':'各案を1万回試す';
   const policy=$('policy').selectedOptions[0].textContent;
   $('condition').textContent=fixed?`対戦相手の編集済み編成を使用 ／ ${totalText(1)}`:
