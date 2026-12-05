@@ -445,7 +445,9 @@ mountImporter({
   getTeam:i=>teams[i],
   getTeamName:i=>names[i],
   applyTeam:(i,units)=>{
-    teams[i]=units;roster(i);reset();updateCondition();
+    teams[i]=units;
+    $('mode').value='fixed';
+    roster(i);reset();resetReplayBattle();updateCondition();
     openFold($('lineup'+i));
   },
   itemOptions:selected=>opts(itemNames,selected),

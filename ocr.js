@@ -191,7 +191,7 @@ function mountImporter({getTeam,getTeamName,applyTeam,itemOptions,unit,save}) {
     const sizeLabel=document.createElement('label');
     sizeLabel.append('確定する出陣人数',size);
     const table=document.createElement('div');table.className='import-result scroll';
-    const apply=document.createElement('button');apply.textContent='確認した編成を反映・保存';
+    const apply=document.createElement('button');apply.type='button';apply.textContent=getTeamName(+side.value)+'の出陣表に反映・保存';
     const feedback=document.createElement('p');
     feedback.setAttribute('role','status');
     review.append(sizeLabel,table,apply,feedback);
@@ -266,11 +266,11 @@ function mountImporter({getTeam,getTeamName,applyTeam,itemOptions,unit,save}) {
     apply.onclick=()=>{
       feedback.replaceChildren();
       const invalid=draft.findIndex(r=>!r.power.validity.valid||!Number.isFinite(r.power.valueAsNumber));
-      if(invalid>=0){status.textContent=invalid+1+'番の実力を入力してください。';draft[invalid].power.focus();return;}
+      if(invalid>=0){feedback.textContent=invalid+1+'番の実力を入力してください。';draft[invalid].power.focus();return;}
       const unknown=draft.findIndex(r=>!r.item.value);
-      if(unknown>=0){status.textContent=unknown+1+'番のアイテムを選んでください。';draft[unknown].item.focus();return;}
+      if(unknown>=0){feedback.textContent=unknown+1+'番のアイテムを選んでください。';draft[unknown].item.focus();return;}
       const missing=draft.findIndex(r=>r.item.value==='summon'&&(!r.extra.validity.valid||!Number.isFinite(r.extra.valueAsNumber)));
-      if(missing>=0){status.textContent=missing+1+'番の追加名士の実力を入力してください。';draft[missing].extra.focus();return;}
+      if(missing>=0){feedback.textContent=missing+1+'番の追加名士の実力を入力してください。';draft[missing].extra.focus();return;}
       if(!draft.length)return;
       applyTeam(+side.value,draft.map((r,i)=>unit(r.power.valueAsNumber,i+1,r.item.value,r.item.value==='summon'?r.extra.valueAsNumber:5)));
       const saved=save();
@@ -280,7 +280,12 @@ function mountImporter({getTeam,getTeamName,applyTeam,itemOptions,unit,save}) {
         +(saved?'このブラウザーに保存しました。':'このブラウザーには保存できませんでした。');
       const link=document.createElement('a');
       link.href='#lineup'+target;
-      link.textContent='反映先の出陣編成を見る';
+      link.textContent=getTeamName(target)+'の出陣編成を見る';
+      link.onclick=()=>{
+        const lineup=byId('lineup'+target);
+        lineup.open=true;
+        lineup.parentElement.closest('details').open=true;
+      };
       feedback.append(document.createElement('br'),link);
     };
   }
