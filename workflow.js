@@ -197,7 +197,7 @@ function mountAlliance(side){
     link.href='#'+lineup.id;
     link.textContent='② '+destination+'の出陣編成を見る';
     link.onclick=()=>openFold(lineup);
-    field('status').textContent='推定編成を反映しました。③の試行もこの編成を使います。';
+    field('status').textContent='推定編成を反映しました。下の「💡編成を試してみる」でもこの編成を使います。';
     field('status').append(document.createElement('br'),link);
   };
   mountProsperityPhotos(field('photos'),field('photo-rows'),field('photo-status'),values=>{
@@ -209,15 +209,15 @@ function mountAlliance(side){
   draw();
 }
 
-function mountOpponentItemCard(){
-  const side=1;
+function mountItemCard(side){
+  const label=()=>side?'対戦相手':names[0];
   const card=document.createElement('article');
   card.className='workflow-card';
   card.innerHTML='<h3></h3><div class="workflow-fields">'+itemKeys.map(key=>
     '<label>'+itemNames[key]+'（人）<input type="number" data-item="'+key+'" min="0" step="1"></label>'
   ).join('')+'<label>追加名士の実力（億）<input type="number" data-extra min=".01" step="any" value="5"></label></div>'+
     '<p data-none></p><button type="button">人数どおりにランダム割り当て</button><p role="status"></p>';
-  $('itemCards').append(card);
+  $('itemCards'+side).append(card);
   const fields=Object.fromEntries(itemKeys.map(key=>[key,card.querySelector('[data-item="'+key+'"]')]));
   const extra=card.querySelector('[data-extra]');
   const button=card.querySelector('button');
@@ -226,7 +226,7 @@ function mountOpponentItemCard(){
     if(sync){
       for(const key of itemKeys)fields[key].value=teams[side].filter(unit=>unit.item===key).length;
     }
-    card.querySelector('h3').textContent='対戦相手 ／ '+teams[side].length+'人';
+    card.querySelector('h3').textContent=label()+' ／ '+teams[side].length+'人';
     const rest=teams[side].length-Object.values(read()).reduce((a,b)=>a+b,0);
     card.querySelector('[data-none]').textContent=Number.isNaN(rest)?'各アイテムの人数を入力':rest<0?'合計が出陣人数を超えています。':'アイテムなし '+rest+'人';
   }
@@ -242,11 +242,11 @@ function mountOpponentItemCard(){
       const lineup=$('lineup'+side);
       const link=document.createElement('a');
       link.href='#'+lineup.id;
-      link.textContent='対戦相手の割り当て結果を見る';
+      link.textContent=label()+'の割り当て結果を見る';
       link.onclick=()=>openFold(lineup);
       const tally=[...itemKeys,'none'].filter(item=>teams[side].some(unit=>unit.item===item))
         .map(item=>itemNames[item]+' '+teams[side].filter(unit=>unit.item===item).length+'人').join('・');
-      status.textContent='②「対戦相手の出陣編成」のアイテム欄を更新しました。';
+      status.textContent='②「'+label()+'の出陣編成」のアイテム欄を更新しました。';
       status.append(document.createElement('br'),tally,document.createElement('br'),link);
       button.textContent='同じ人数でランダム更新';
     }catch(error){status.textContent=error.message;}
@@ -258,11 +258,11 @@ function mountOpponentItemCard(){
 $('currentOnly').onclick=()=>analyze(false,true);
 mountAlliance(0);mountAlliance(1);
 if(savedProfiles[0]?.ownName)showOwnName(savedProfiles[0].ownName);
-const updateOpponentItems=mountOpponentItemCard();
+const updateItems=[0,1].map(mountItemCard);
 const renderRoster=roster;
 roster=function(side){
   renderRoster(side);
-  if(side===1)updateOpponentItems(true);
+  updateItems[side](true);
 };
 roster(0);roster(1);reset();heat();updateCondition();
 
