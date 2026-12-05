@@ -9,7 +9,7 @@ nav{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0}nav a{color:#f4f0e5;backgr
 .result{min-width:0;background:#101c1e;border:1px solid #3a5451;border-radius:10px;padding:10px}
 .result header{display:flex;align-items:baseline;justify-content:space-between;gap:8px}.rate{color:#95e1c9;font-weight:750;font-size:1.35em}.result footer{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:6px}
 .actions{display:flex;flex-wrap:wrap;gap:6px}details details{margin:8px 0}.scroll{margin-top:6px}
-.roster th:first-child,.roster td:first-child{position:sticky;left:0;background:#182527}.roster th:first-child{z-index:2}
+.roster th:first-child{z-index:2}
 .roster input{width:70px}.roster select{max-width:104px}
 @media(prefers-reduced-motion:reduce){.hit{animation:none}}
 
