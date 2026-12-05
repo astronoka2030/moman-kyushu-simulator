@@ -140,7 +140,6 @@ function storeProfiles(){
 function mountAlliance(side){
   const preset={...profileDefaults[side],...savedProfiles[side]};
   const card=document.createElement('details');
-  card.open=true;
   const destination=side?'対戦相手':'自分の同盟';
   card.className='workflow-card';
   card.innerHTML=`<summary>${side?'相手同盟':'自分の同盟'}</summary>
